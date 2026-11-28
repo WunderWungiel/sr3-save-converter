@@ -228,7 +228,35 @@
 - [ ] **Step 4:** Run the full suite `python3 -B -m unittest discover -s tests -v`. Expected: all PASS.
 - [ ] **Step 5:** Commit `Add set conversion and sr3 CLI`.
 
+### Task 10a: Vehicle customisation blob codec (added 2026-11-29)
+
+Added after the first Task 11 sessions. The converter copied each garage record's customisation blob (record `+0x33`, length at `+0x04`) byte for byte, on the evidence that the shared paint and customisation tables match. In SRTT the garage then crashed when browsing reached a converted vehicle:
+- CRIMINAL (`truck_4dr_pickup07`, index 61) crashed. SRTTR's `truck_4dr_pickup07_cust.xtbl` has an extra `Junk/Clutter` slot (`speaker`, `park_engine`) and an extra `Jimmy` variant. After a shared prefix, the converted blobs look like the native ones shifted by one bit. Replacing the three blobs with native SRTT blobs of the same look variant (`+0x10`) stopped that crash.
+- SOLAR (`car_4dr_compact01`, index 66) then crashed. Its cust table, variants and blob header (`+4..+8`) match in both editions. The owner's native SRTT save has a Solar whose blob differs from the converted one only in bits at blob `+0x13` and near the end. So per-vehicle table differences alone don't explain the crash.
+- Clearing a blob to length 0 on a `Fully_Customizable` record (`+0x0e`) is not a valid fallback. It still crashed, and native saves have empty blobs only on non-customisable vehicles.
+
+Record fields learned on the way: `+0x0e` u16 is the base variant index, and `+0x10` u16 is the look variant index, both into the vehicle's `<Variants>` list in file order.
+
+**Result (2026-11-29, Steps 1–4):** see [`docs/re/vehicle-customisation.md`](../../re/vehicle-customisation.md). The per-vehicle table is the compiled `<vehicle>.cvtf_pc`, not the XML. The crashing SOLAR is `car_4dr_compact01_yrn` (dlc1), whose SRTTR table adds an `Exhaust` slot, not `car_4dr_compact01`. The interface takes the vehicle info-slot index instead of a name, because `vehcust.json` holds numbers only.
+
+**Files:**
+- Create: `sr3save/vehcust.py`, `docs/re/vehicle-customisation.md`
+- Modify: `sr3save/convert.py` (`_garage`), `sr3save/tables.py` (per-vehicle cust and variant tables, from `misc_tables` and the DLC packfiles), `tools/build_ids.py` and `sr3save/layouts/ids.json` if the codec needs name tables
+- Test: `tests/test_vehcust.py`, `tests/test_convert.py`
+
+**Interfaces:**
+- Produces: `vehcust.decode(edition: str, vehicle: str, blob: bytes) -> list[Field]` and `vehcust.encode(edition, vehicle, fields) -> bytes`, with `decode` then `encode` exact for every blob in every fixture slot of both editions. Each `Field` names what it selects (slot and component, paint, finish, other) by table name, not by index.
+- Produces: `_garage` translates each blob SRTTR → SRTT through the codec. A component, paint or variant that SRTT lacks becomes an `unmapped_id` diagnostic, and the field gets the SRTT default. The blob is never copied raw.
+
+- [x] **Step 1:** Reverse engineer the blob reader and writer in both exes. Start from the SRTT garage loader (`0xb95990` → `0x5f6760`) and the matching SRTTR routines. Find the bit order, the field list, how each field width is derived (constant, table count, or count in the blob header), and what the header bytes `+0..+8` mean (`0bb0550a`, then two repeated pairs such as `0a02 0a02`). Write `docs/re/vehicle-customisation.md`.
+- [x] **Step 2: Write failing tests.** `test_blob_roundtrip_all_fixtures`: decode/encode is exact for every garage blob in every fixture and capture slot of both editions. `test_criminal_translation`: the owner's three SRTTR CRIMINAL blobs translate to blobs that decode under SRTT's table, with every component name in `truck_4dr_pickup07_cust.xtbl` (SRTT). `test_solar_translation`: the same for SOLAR, explaining the bits that differ from the native blob. `test_garage_never_copies_raw`: for each converted vehicle, the output blob equals `encode("srtt", …)` of the translated fields.
+- [x] **Step 3:** Run `python3 -B -m unittest tests.test_vehcust tests.test_convert -v`. Expected: FAIL.
+- [x] **Step 4:** Implement. Run the full suite. Expected: all PASS. Decode every converted blob of the holding set with the SRTT tables, and every index must be in range.
+- [ ] **Step 5:** Commit `Add vehicle customisation codec and translate garage blobs`. Then resume Task 11 from the garage check with one owner session that scrolls through the whole garage and retrieves one CRIMINAL and one SOLAR.
+
 ### Task 11: In-game qualification in SRTT (owner session)
+
+Partly done on 2026-11-28/29. The converted slots load. Wardrobe and weapon cache match SRTTR. The phone book has every SRTTR homie, plus Zombie horde. The garage crash led to Task 10a. Results so far are in `HANDOFF.md`. Captures `srtt/11`–`20` hold every state.
 
 **Files:**
 - Create: `docs/evidence/2026-MM-DD-qualification.md`

@@ -2,7 +2,7 @@ import struct
 import unittest
 from pathlib import Path
 
-from sr3save import integrity, layout, parse_slot, serialize_slot
+from sr3save import integrity, layout, parse_slot, serialize_slot, vehcust
 from sr3save.convert import content_ids, convert_slot
 from sr3save.records import CODECS
 from tests.fixtures import EXAMPLES, native_files
@@ -32,7 +32,17 @@ def clean_source():
     for section in ("wardrobe", "wardrobe_alt"):
         replace_records(slot, section, lambda rs: [r for r in rs if r["kind"] != "item"
                                                    or r["id"] in ids.items])
+    for section in ("garage", "garage_alt"):
+        replace_records(slot, section, lambda rs: [_carryable(r) for r in rs])
     return serialize_slot(slot)
+
+
+def _carryable(record):
+    """A garage record with only the customisation SRTT's table can hold."""
+    if record["kind"] != "vehicle":
+        return record
+    fields, _ = vehcust.translate(vehcust.decode("srttr", record["vehicle"], record["custom"]), record["vehicle"])
+    return dict(record, custom=vehcust.encode("srttr", record["vehicle"], fields))
 
 
 class ConvertTest(unittest.TestCase):
@@ -110,6 +120,33 @@ class ConvertTest(unittest.TestCase):
             with self.subTest(slot=path.name):
                 result = convert_slot(path.read_bytes(), allow_partial=True)
                 self.assertEqual([d for d in result.diagnostics if d.kind == "unresolved_section"], [])
+
+    def test_garage_never_copies_raw(self):
+        """Each output blob is the SRTT encoding of the translated SRTTR fields, and decodes
+        under SRTT's tables (docs/re/vehicle-customisation.md)."""
+        sources = [data for _, data in native_files("slot", "srttr")]
+        if HOLDING.is_dir():
+            sources += [p.read_bytes() for p in sorted(HOLDING.glob("sr3save_*.sr3s_pc"))]
+        changed = 0
+        for i, data in enumerate(sources):
+            src = parse_slot(data)
+            src_vehicles = [r for sec in ("garage", "garage_alt")
+                            for r in CODECS[sec].decode("srttr", src.sections[sec]) if r["kind"] == "vehicle"]
+            out = parse_slot(convert_slot(data, allow_partial=True).data)
+            out_vehicles = [r for sec in ("garage", "garage_alt")
+                            for r in CODECS[sec].decode("srtt", out.sections[sec]) if r["kind"] == "vehicle"]
+            self.assertEqual(len(out_vehicles), len(src_vehicles))
+            by_object = {r["object_id"]: r for r in out_vehicles}
+            for record in src_vehicles:
+                with self.subTest(source=i, vehicle=record["vehicle"]):
+                    converted = by_object[record["object_id"]]
+                    fields, _ = vehcust.translate(
+                        vehcust.decode("srttr", record["vehicle"], record["custom"]), record["vehicle"])
+                    self.assertEqual(converted["custom"], vehcust.encode("srtt", converted["vehicle"], fields))
+                    vehcust.decode("srtt", converted["vehicle"], converted["custom"])
+                    changed += converted["custom"] != record["custom"]
+        if HOLDING.is_dir():
+            self.assertGreater(changed, 0)
 
 
 if __name__ == "__main__":

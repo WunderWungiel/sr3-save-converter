@@ -7,7 +7,9 @@ splits into are merged and split again by the SRTT writer's rule (docs/re/layout
 - owned items and outfit IDs: base-table entries in the flag-0 list, DLC-table entries in flag 1,
   with flag-0 overflow spilling into flag 1;
 - saved outfits: flag 1 when any piece is a DLC-table item (SRTT 0x823110), with overflow spilling;
-- garage: flag 1 for vehicle indices above 0x67 (SRTT 0xb95870).
+- garage: flag 1 for vehicle indices above 0x67 (SRTT 0xb95870). Each customisation blob is
+  decoded with SRTTR's table for the vehicle and re-encoded with SRTT's (``vehcust``), and the
+  record's variant indices are mapped by variant name.
 
 The header is rebuilt as SRTT 0xb992e0 writes it. Anything that can't be carried over becomes a
 ``Diagnostic``. With any diagnostic the result has no data unless ``allow_partial``.
@@ -21,7 +23,7 @@ import re
 import struct
 from typing import Dict, List, Optional, Set, Tuple
 
-from sr3save import integrity, layout, locations
+from sr3save import integrity, layout, locations, vehcust
 from sr3save.directory import Directory, entry_for_slot, parse_directory, serialize_directory
 from sr3save.profile import Profile, parse_profile, serialize_profile
 from sr3save.edition import detect_edition
@@ -95,8 +97,8 @@ def content_ids() -> ContentIds:
     pairs = lambda kind: {r: s for s, r in raw[kind] if s is not None and r is not None}
     colours = pairs("colour")
     if any(s != r for r, s in colours.items()) or len(colours) != len(raw["colour"]):
-        # Garage customisation blobs are copied byte for byte, which is only right while every
-        # paint keeps its index (docs/re/layout-crosswalk.md).
+        # vehcust carries paint indices over unchanged, which is only right while every paint
+        # keeps its index (docs/re/layout-crosswalk.md).
         raise ValueError("ids.json: vehicle paint indices differ between editions")
     return ContentIds(items, outfits, pairs("cheat"), pairs("vehicle"),
                       {s: base for s, base in items.values()},
@@ -241,7 +243,9 @@ def _garage(ctx, out):
             if index is None:
                 ctx.report(section, offset, "unmapped_id", f"vehicle index {record['vehicle']} has no SRTT vehicle")
                 continue
-            entries.append((dict(record, vehicle=index), index > GARAGE_SPLIT))
+            converted = _garage_vehicle(ctx, section, offset, record, index)
+            if converted is not None:
+                entries.append((converted, index > GARAGE_SPLIT))
     base = [r for r, alt_list in entries if not alt_list]
     dlc = [r for r, alt_list in entries if alt_list]
     for section, records, cap in (("garage", base, 152), ("garage_alt", dlc, 20)):
@@ -252,6 +256,43 @@ def _garage(ctx, out):
     out["garage"] = CODECS["garage"].encode("srtt", [{"kind": "header", "counter": counter}] + base)
     out["garage_alt"] = CODECS["garage_alt"].encode(
         "srtt", [{"kind": "header", "pad": alt_header["pad"], "tail": alt_header["tail"]}] + dlc)
+
+
+NO_VARIANT = 0xFFFF
+
+
+def _variant(ctx, section, offset, source, index, value, field):
+    """Map a record's variant index (+0x0e base, +0x10 look) by variant name."""
+    if value == NO_VARIANT or (vehcust.table("srttr", source) is None and vehcust.table("srtt", index) is None):
+        return value
+    name = vehcust.variant_name("srttr", source, value)
+    mapped = None if name is None else vehcust.variant_index("srtt", index, name)
+    if mapped is None:
+        ctx.report(section, offset, "unmapped_id",
+                   f"vehicle {source} {field} variant {value} has no SRTT variant; using the first")
+        return 0
+    return mapped
+
+
+def _garage_vehicle(ctx, section, offset, record, index):
+    """The SRTT record for one SRTTR garage record, or None when it can't be carried over."""
+    source = record["vehicle"]
+    try:
+        fields = vehcust.decode("srttr", source, record["custom"])
+    except vehcust.BlobError as e:
+        ctx.report(section, offset, "unresolved_section", f"vehicle {source} customisation: {e}")
+        return None
+    fields, problems = vehcust.translate(fields, source, dst_vehicle=index)
+    for problem in problems:
+        ctx.report(section, offset, "unmapped_id", f"vehicle {source}: {problem}")
+    try:
+        custom = vehcust.encode("srtt", index, fields)
+    except vehcust.BlobError as e:
+        ctx.report(section, offset, "capacity", f"vehicle {source} customisation: {e}")
+        return None
+    return dict(record, vehicle=index, custom=custom,
+                unk_0e=_variant(ctx, section, offset, source, index, record["unk_0e"], "base"),
+                unk_10=_variant(ctx, section, offset, source, index, record["unk_10"], "look"))
 
 
 def _h29(ctx, out):

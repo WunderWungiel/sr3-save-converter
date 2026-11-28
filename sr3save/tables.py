@@ -11,17 +11,22 @@ How each game derives a stored ID (docs/re/layout-crosswalk.md, "Content IDs"):
   vehicles with ``<Framework>dlcN</Framework>`` consecutive indices from the ``<Info_Slot_Index>``
   of the first of them (SRTT 0xacd980 → 0xacd530, SRTTR 0x14071db10 → 0x140727490).
 - Vehicle paint: indices into ``vehicle_cust_color_pool.xtbl`` in file order.
+- Vehicle customisation: per-vehicle slot tables from the compiled ``<vehicle>.cvtf_pc`` files and
+  the global slots of ``externalized_vehicle_components.xtbl`` (docs/re/vehicle-customisation.md).
 """
 
 from dataclasses import dataclass, field
 from pathlib import Path
 import re
+import struct
 from typing import Dict, List, Optional, Tuple
 
 from sr3save import integrity, vpp
 
 PACKFILE_DIRS = {"srtt": Path("packfiles/pc/cache"), "srttr": Path("cache")}
 DLC_PACKS = ("dlc1", "dlc2", "dlc3", "dlc4")
+# Packfiles that hold cvtf files, highest priority first: SRTT's patch overrides one vehicle.
+VEHICLE_PACKS = ("patch_compressed",) + DLC_PACKS + ("vehicles_preload",)
 
 
 def name_hash(name: str) -> int:
@@ -34,6 +39,7 @@ class Install:
     edition: str
     root: Path
     _cache: Dict[Tuple[str, str], Optional[bytes]] = field(default_factory=dict, repr=False)
+    _entries: Dict[str, Dict[str, vpp.VppEntry]] = field(default_factory=dict, repr=False)
 
     def packfile(self, pack: str) -> Path:
         return self.root / PACKFILE_DIRS[self.edition] / f"{pack}.vpp_pc"
@@ -44,18 +50,22 @@ class Install:
             raise FileNotFoundError(f"no misc_tables.vpp_pc under {self.root} for {self.edition}")
         return ["misc_tables"] + [p for p in DLC_PACKS if self.packfile(p).is_file()]
 
-    def table(self, pack: str, name: str) -> Optional[str]:
-        key = (pack, name)
-        if key not in self._cache:
+    def names(self, pack: str) -> Dict[str, vpp.VppEntry]:
+        """{lowercase file name: entry} of one packfile, empty when the install lacks it."""
+        if pack not in self._entries:
             path = self.packfile(pack)
-            found = None
-            if path.is_file():
-                for entry in vpp.entries(path):
-                    if entry.name.lower() == name.lower():
-                        found = vpp.read(path, entry)
-                        break
-            self._cache[key] = found
-        raw = self._cache[key]
+            self._entries[pack] = {e.name.lower(): e for e in vpp.entries(path)} if path.is_file() else {}
+        return self._entries[pack]
+
+    def read(self, pack: str, name: str) -> Optional[bytes]:
+        key = (pack, name.lower())
+        if key not in self._cache:
+            entry = self.names(pack).get(name.lower())
+            self._cache[key] = None if entry is None else vpp.read(self.packfile(pack), entry)
+        return self._cache[key]
+
+    def table(self, pack: str, name: str) -> Optional[str]:
+        raw = self.read(pack, name)
         return None if raw is None else raw.decode("latin-1")
 
 
@@ -134,3 +144,64 @@ def vehicles(install: Install) -> Dict[str, int]:
 def colours(install: Install) -> List[str]:
     """Paint names of ``vehicle_cust_color_pool.xtbl`` in index order."""
     return _names(install.table("misc_tables", "vehicle_cust_color_pool.xtbl"), "Color")
+
+
+# (slot name hash, [component name hash, ...]) in table order.
+CustSlot = Tuple[int, List[int]]
+
+
+@dataclass(frozen=True)
+class CustTable:
+    """One vehicle's customisation table: variant name hashes and slots, in the game's order."""
+    variants: List[int]
+    slots: List[CustSlot]
+
+
+# cvtf layout per edition: base, word format, slot entry, component and variant strides.
+_CVTF = {"srtt": (8, "I", 0x10, 0x3C, 0x30), "srttr": (0x10, "Q", 0x20, 0x60, 0x50)}
+
+
+def parse_cvtf(raw: bytes, edition: str) -> CustTable:
+    """Read a compiled ``<vehicle>.cvtf_pc`` (magic ``ftvc``, version 2)."""
+    if raw[:4] != b"ftvc" or struct.unpack_from("<I", raw, 4)[0] != 2:
+        raise ValueError("not a version-2 cvtf file")
+    base, word, slot_size, comp_size, var_size = _CVTF[edition]
+    width = struct.calcsize(word)
+    count, slot_table, _, _, var_table, var_count = struct.unpack_from(f"<6{word}", raw, base)
+
+    def text(at):
+        at += base
+        return raw[at:raw.index(b"\0", at)].decode("latin-1")
+
+    slots = []
+    for i in range(count):
+        at = base + slot_table + i * slot_size
+        name, _camera, comps = struct.unpack_from(f"<3{word}", raw, at)
+        n = raw[at + 3 * width]
+        slots.append((name_hash(text(name)),
+                      [struct.unpack_from("<I", raw, base + comps + j * comp_size)[0] for j in range(n)]))
+    variants = [name_hash(text(struct.unpack_from(f"<{word}", raw, base + var_table + j * var_size)[0]))
+                for j in range(var_count)]
+    return CustTable(variants, slots)
+
+
+def cust_tables(install: Install) -> Dict[str, CustTable]:
+    """{vehicle name (lowercase): its cvtf table}, taking each file from the highest-priority pack."""
+    found: Dict[str, CustTable] = {}
+    for pack in VEHICLE_PACKS:
+        for name in install.names(pack):
+            vehicle = name[:-len(".cvtf_pc")]
+            if name.endswith(".cvtf_pc") and vehicle not in found:
+                found[vehicle] = parse_cvtf(install.read(pack, name), install.edition)
+    return found
+
+
+def global_cust_slots(install: Install) -> List[CustSlot]:
+    """The externalized slots every vehicle's blob ends with (rims, wheels, grime), in file order."""
+    xml = install.table("misc_tables", "externalized_vehicle_components.xtbl")
+    if xml is None:
+        raise FileNotFoundError("externalized_vehicle_components.xtbl missing from misc_tables")
+    slots_xml = re.search(r"<Component_Slots>(.*?)</Component_Slots>", xml, re.S).group(1)
+    return [(name_hash(_field(slot, "Name")),
+             [name_hash(n) for n in _names(slot, "Component")])
+            for slot in _records(slots_xml, "Slot")]

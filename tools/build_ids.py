@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write sr3save/layouts/ids.json: numeric content-ID pairs between an SRTT and an SRTTR install.
+"""Write sr3save/layouts/ids.json and vehcust.json from an SRTT and an SRTTR install.
 
     python3 tools/build_ids.py --srtt <SRTT install> --srttr <SRTTR install>
 
@@ -7,7 +7,13 @@ Each kind maps to a sorted list of [srtt_id, srttr_id] pairs, matched by the tab
 derive from (sr3save/tables.py). ``srtt_id`` is null for content the SRTT install lacks. Items and
 outfits come in two kinds: ``item``/``outfit`` for SRTT base-table entries and ``item_dlc``/
 ``outfit_dlc`` for entries SRTT defines only in a DLC table, because the SRTT writer files them in
-different lists. Only numbers are written: no names or other game text.
+different lists.
+
+vehcust.json holds each edition's vehicle customisation tables (docs/re/vehicle-customisation.md):
+the global slots, and per vehicle info-slot index the cvtf variants and slots, with names as name
+hashes. Identical tables are stored once in ``tables`` and referenced by position.
+
+Only numbers are written: no names or other game text.
 """
 
 import argparse
@@ -19,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sr3save import tables  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "sr3save" / "layouts" / "ids.json"
+VEHCUST_OUT = OUT.with_name("vehcust.json")
 
 
 def hashed_pairs(srtt, srttr):
@@ -51,6 +58,32 @@ def build(srtt_root: Path, srttr_root: Path) -> dict:
     return out
 
 
+def build_vehcust(srtt_root: Path, srttr_root: Path) -> dict:
+    out = {"paints": {}, "global": {}, "tables": [], "vehicles": {}}
+    pool = {}
+    for edition, root in (("srtt", srtt_root), ("srttr", srttr_root)):
+        install = tables.Install(edition, root)
+        out["paints"][edition] = len(tables.colours(install))
+        out["global"][edition] = [list(s) for s in tables.global_cust_slots(install)]
+        index = tables.vehicles(install)
+        mine = {}
+        for name, table in sorted(tables.cust_tables(install).items()):
+            if name not in index:
+                continue
+            row = [table.variants, [list(s) for s in table.slots]]
+            key = json.dumps(row)
+            if key not in pool:
+                pool[key] = len(out["tables"])
+                out["tables"].append(row)
+            mine[str(index[name])] = pool[key]
+        out["vehicles"][edition] = dict(sorted(mine.items(), key=lambda kv: int(kv[0])))
+    return out
+
+
+def _dump(data: dict) -> str:
+    return "{\n" + ",\n".join(f' "{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in data.items()) + "\n}\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--srtt", type=Path, required=True, help="SRTT install folder")
@@ -58,8 +91,11 @@ def main():
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
     ids = build(args.srtt, args.srttr)
-    text = "{\n" + ",\n".join(f' "{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in ids.items()) + "\n}\n"
-    args.out.write_text(text)
+    args.out.write_text(_dump(ids))
+    vehcust = build_vehcust(args.srtt, args.srttr)
+    args.out.with_name(VEHCUST_OUT.name).write_text(_dump(vehcust))
+    print(f"vehcust: {len(vehcust['tables'])} distinct tables for "
+          + ", ".join(f"{len(v)} {e} vehicles" for e, v in vehcust["vehicles"].items()))
     for kind, pairs in ids.items():
         unmatched = sum(1 for s, r in pairs if s is None or r is None)
         print(f"{kind}: {len(pairs)} pairs, {unmatched} without a counterpart")
