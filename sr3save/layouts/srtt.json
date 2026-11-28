@@ -404,14 +404,54 @@
    "notes": ""
   },
   {
-   "name": "dlc",
+   "name": "wardrobe_alt",
    "offset": 73096,
-   "size": 32064,
+   "size": 16392,
    "writer": "0xb98770",
    "handler": 28,
    "version": 92,
    "status": "opaque",
-   "notes": "h29 writes 9 at 0x11d88. h28 fields at 0x11d8c-0x191dc (DLC content; editor DLC homies at 0x16694)."
+   "notes": "u32 9 written by h29 at 0x11d88; count u32 at 0x11d8c and up to 0x800 8-byte records from 0x11d90 (0x822c30 with flag 1, the same routine as wardrobe)."
+  },
+  {
+   "name": "h28_state",
+   "offset": 89488,
+   "size": 11840,
+   "writer": "0xb98770",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "0x578-byte block at 0x15d90 (0x71c980) and three 0x2c-byte buffers at 0x16308/0x16334/0x16360; second outfit (flag 1) with count byte 0x16718 and data 0x1671c; second saved-outfit set (flag 1) count 0x16844, data 0x16848; field pair 0x18ac8/0x18acc. Editor DLC homies anchor 0x16694 lies here."
+  },
+  {
+   "name": "dlc_packs",
+   "offset": 101328,
+   "size": 1024,
+   "writer": "0xb98770",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Up to 0x40 16-byte entries for loaded packages whose name starts with 'dlc' (strnicmp); count u32 at 0x18fd0."
+  },
+  {
+   "name": "h28_flags",
+   "offset": 102352,
+   "size": 520,
+   "writer": "0xb98770",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Count u32 at 0x18fd0, 0x200-byte array from 0x18fd8."
+  },
+  {
+   "name": "garage_alt",
+   "offset": 102872,
+   "size": 2288,
+   "writer": "0xb98770",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Count u32 at 0x191d8, up to 0x14 (20) 0x70-byte garage records from 0x191dc (0xb95870 with flag 1, the same routine as garage); field at 0x19aa0."
   },
   {
    "name": "h29_b96190",

@@ -72,13 +72,14 @@ Write order is table order. Because every handler writes at absolute offsets, th
 
 ## Section layout
 
-[`sr3save/layouts/srtt.json`](../../sr3save/layouts/srtt.json) tiles the 108,776 file bytes into 41 sections. A section begins where ownership passes from one handler's offsets to another's, using both the save handler and the load handler for each table entry. Each section keeps its handler index, save handler address and minimum version. Every section is `opaque` until its fields are written up. None are marked `unused`, because the handlers' extents into callees aren't proven.
+[`sr3save/layouts/srtt.json`](../../sr3save/layouts/srtt.json) tiles the 108,776 file bytes into 46 sections. A section begins where ownership passes from one handler's offsets to another's, using both the save handler and the load handler for each table entry. Each section keeps its handler index, save handler address and minimum version. Every section is `opaque` until its fields are written up. None are marked `unused`, because the handlers' extents into callees aren't proven.
 
 These extents are proved by a capacity in code and checked against slots:
 
 - `wardrobe`: count `0x4f6c`, capacity `0x800` × 8 bytes from `0x4f70` (`0x822c30`), ending at `0x8f70` where the outfit section begins. A count of 76 puts the next record at `0x51d0`, which is where the 2026-11-28 purchase was written.
 - `garage`: count `0xb760`, capacity `0x98` (152) from `0xb764` (`0xb95870`). The next field written by h05 is at `0xf9e4`, so a record is `0x4280 / 152 = 0x70` bytes. In the fixtures, the bytes after `count × 0x70` are zero.
 - `player_appearance`: the `0x2254`-byte memcpy at `0x900`.
+- `h28` is split into `wardrobe_alt`, `h28_state`, `dlc_packs`, `h28_flags` and `garage_alt` at bounds its own calls fix: owned-item list `0x800` × 8, 64 × 16 DLC package entries, and 20 garage records.
 - `h29_b96190`: `0x388` u32 from `0x19ac8`, ending exactly at the 108,776-byte file length.
 
 The other boundaries are where the next handler's first field sits. A section may end in capacity its owner leaves zero.

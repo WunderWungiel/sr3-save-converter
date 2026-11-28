@@ -49,3 +49,18 @@ def load(edition: str) -> Layout:
     raw = json.loads(path.read_text())
     sections = tuple(sorted((Section(**s) for s in raw["sections"]), key=lambda s: s.offset))
     return Layout(raw["edition"], raw["file_size"], sections)
+
+
+@dataclass(frozen=True)
+class CrosswalkEntry:
+    section: str
+    srtt: Optional[str]
+    srttr: Optional[str]
+    relation: str
+
+
+@functools.lru_cache(maxsize=None)
+def crosswalk() -> Tuple[CrosswalkEntry, ...]:
+    """How each slot section relates between the original (srtt) and Remastered (srttr) layouts."""
+    raw = json.loads((LAYOUTS / "crosswalk.json").read_text())
+    return tuple(CrosswalkEntry(**entry) for entry in raw)

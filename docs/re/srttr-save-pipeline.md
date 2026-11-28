@@ -19,4 +19,11 @@ Steam Remote Storage is reached through `SteamInternal_ContextInit(&PTR_FUN_1411
 | CRC primitive | `0x14083cb80` | Same as SRTT `0xda2970`. See [integrity.md](integrity.md). |
 | Profile | `0x1402dfdf0`, `0x1402dff70` ("save_profile", "DEF_PROFILE") | To be read in Task 8. |
 
-The slot builder, section table and load-side version check are mapped in Task 5.
+| Slot builder | `0x1402a9ba0` | Walks the 32-entry section handler table at `0x140dd1aa0` (40-byte entries: save, load, co-op save, co-op load, minimum version). Same order and versions as SRTT. |
+| Slot buffer | `0x1402a36e0` | Allocates and zeroes `0x1aa00` bytes, then builds, checksums and queues. |
+| Version | `0x1402a8120` writes `0x65` (101) at `+0x08`. | |
+| Slot loader | `0x1402a3420` → `0x1402a9e80`, `0x1402a96c0` | `0x1402a9e80` rejects any slot whose version is not `0x65`. `0x1402a96c0` walks the table's load handlers. |
+
+## Section layout
+
+[`sr3save/layouts/srttr.json`](../../sr3save/layouts/srttr.json). For how it relates to SRTT, see [layout-crosswalk.md](layout-crosswalk.md). The same capacity checks as SRTT hold on all 52 SRTTR slots (`tests/test_layout.py`).

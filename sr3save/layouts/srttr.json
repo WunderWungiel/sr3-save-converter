@@ -1,0 +1,467 @@
+{
+ "edition": "srttr",
+ "file_size": 108776,
+ "build": "Steam build 7026541, SRTTR.exe, PE timestamp 1626244596",
+ "sections": [
+  {
+   "name": "header",
+   "offset": 0,
+   "size": 1008,
+   "writer": "0x1402a8120",
+   "handler": 0,
+   "version": 1,
+   "status": "opaque",
+   "notes": "CRC-32 at 0x0, version 94 at 0x8, 1 at 0xc, 0xf0f6e at 0x10, \"sr3_city\" at 0x14, UTF-16 save time at 0x60. Also written: 0x84/0x88 by h07 (b95a40), 0xc8 byte by h01, 0xcc/0xd0 by h14 (b95af0), 0x10 by h28."
+  },
+  {
+   "name": "player_state",
+   "offset": 1008,
+   "size": 1296,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "h01 fields at 0x3f0-0x400 (from player object +0x20a0..+0x20b0)."
+  },
+  {
+   "name": "player_appearance",
+   "offset": 2304,
+   "size": 8788,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "memcpy of 0x2254 (8,788) bytes from the character record +0x900 (load b96bf0 mirrors it)."
+  },
+  {
+   "name": "player_misc",
+   "offset": 11092,
+   "size": 20,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "h01 fields at 0x2b54 and 0x2b64."
+  },
+  {
+   "name": "h03_b95c10",
+   "offset": 11112,
+   "size": 40,
+   "writer": "0x1402a6460",
+   "handler": 3,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "mission_state",
+   "offset": 11152,
+   "size": 776,
+   "writer": "0x1402a53c0",
+   "handler": 6,
+   "version": 1,
+   "status": "opaque",
+   "notes": "h06 passes 0x2b90 to 0x61ae60 on load."
+  },
+  {
+   "name": "mission_flags",
+   "offset": 11928,
+   "size": 8,
+   "writer": "0x1402a53c0",
+   "handler": 6,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Bit array indexed by mission id >> 3 (h06 save and load)."
+  },
+  {
+   "name": "h15_b959e0",
+   "offset": 11936,
+   "size": 176,
+   "writer": "0x1402a5360",
+   "handler": 15,
+   "version": 46,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h26_b95de0",
+   "offset": 12112,
+   "size": 328,
+   "writer": "0x1402a70f0",
+   "handler": 26,
+   "version": 25,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h21_b95da0",
+   "offset": 12440,
+   "size": 416,
+   "writer": "0x1402a70c0",
+   "handler": 21,
+   "version": 39,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h20_b986b0",
+   "offset": 12856,
+   "size": 264,
+   "writer": "0x1402a6f00",
+   "handler": 20,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Fields at 0x3238 and 0x3338."
+  },
+  {
+   "name": "stats",
+   "offset": 13120,
+   "size": 1192,
+   "writer": "0x1402a7110",
+   "handler": 27,
+   "version": 58,
+   "status": "opaque",
+   "notes": "Stat counters; respray counter at 0x3390 (evidence 2026-11-28)."
+  },
+  {
+   "name": "missions",
+   "offset": 14312,
+   "size": 2056,
+   "writer": "0x1402a53c0",
+   "handler": 6,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Count u32 at 0x37e8, records from 0x37f0 (h06 loops over the count)."
+  },
+  {
+   "name": "timers",
+   "offset": 16368,
+   "size": 80,
+   "writer": "0x1402a6410",
+   "handler": 11,
+   "version": 1,
+   "status": "opaque",
+   "notes": "ms timers at 0x4008-0x403c (evidence baseline)."
+  },
+  {
+   "name": "h10_b95b30",
+   "offset": 16448,
+   "size": 760,
+   "writer": "0x1402a63f0",
+   "handler": 10,
+   "version": 52,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h04_b96a00",
+   "offset": 17208,
+   "size": 224,
+   "writer": "0x1402a85f0",
+   "handler": 4,
+   "version": 26,
+   "status": "opaque",
+   "notes": "8-byte records from 0x4334 (first field written at record-4); u16 at 0x4414 and 0x4416. 0x4334 lies in the previous section."
+  },
+  {
+   "name": "player_counters",
+   "offset": 17432,
+   "size": 16,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "h01 u32 at 0x4418-0x4424."
+  },
+  {
+   "name": "player_stats",
+   "offset": 17448,
+   "size": 1584,
+   "writer": "0x1402a5e10",
+   "handler": 13,
+   "version": 1,
+   "status": "opaque",
+   "notes": "h13 arrays at 0x4428, 0x49a0, 0x49cc, 0x49f8 and fields to 0x4a54."
+  },
+  {
+   "name": "player_floats",
+   "offset": 19032,
+   "size": 8,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "h01 floats at 0x4a58 and 0x4a5c."
+  },
+  {
+   "name": "player_stats_tail",
+   "offset": 19040,
+   "size": 16,
+   "writer": "0x1402a5e10",
+   "handler": 13,
+   "version": 1,
+   "status": "opaque",
+   "notes": "h13 fields at 0x4a60-0x4a68 and u16 at 0x4a6e; the byte at 0x4a6c is written by h01."
+  },
+  {
+   "name": "cash_and_stats",
+   "offset": 19056,
+   "size": 344,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "Cash u32 in cents at 0x4a70 (load b96bf0 -> 0x949d00); the directory entry takes cash / 100 (b98bb0). Fields at 0x4a74/0x4a78."
+  },
+  {
+   "name": "h24_b97960",
+   "offset": 19400,
+   "size": 400,
+   "writer": "0x1402a7330",
+   "handler": 24,
+   "version": 6,
+   "status": "opaque",
+   "notes": "Fields at 0x4bc8 and 0x4c90."
+  },
+  {
+   "name": "player_flags",
+   "offset": 19800,
+   "size": 264,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "h01 u16 at 0x4d58, u32 at 0x4d5c."
+  },
+  {
+   "name": "h09_b990e0",
+   "offset": 20064,
+   "size": 252,
+   "writer": "0x1402a5940",
+   "handler": 9,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Fields at 0x4e60, 0x4e62, 0x4e70, 0x4f58."
+  },
+  {
+   "name": "h13_tail",
+   "offset": 20316,
+   "size": 16,
+   "writer": "0x1402a5e10",
+   "handler": 13,
+   "version": 1,
+   "status": "opaque",
+   "notes": "h13 fields at 0x4f5c and 0x4f64."
+  },
+  {
+   "name": "wardrobe",
+   "offset": 20332,
+   "size": 16388,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "Count u32 at 0x4f6c, then up to 0x800 8-byte owned-item records from 0x4f70 (0x822c30 / 0x822cd0). Purchased item recorded at 0x51d0 (evidence)."
+  },
+  {
+   "name": "outfit",
+   "offset": 36720,
+   "size": 344,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "Current outfit via 0x1403d06c0; count byte at 0x90c0 (SRTT 0x9098). 0x2c bytes larger than SRTT."
+  },
+  {
+   "name": "saved_outfits",
+   "offset": 37064,
+   "size": 9476,
+   "writer": "0x1402a4b10",
+   "handler": 1,
+   "version": 45,
+   "status": "opaque",
+   "notes": "Saved outfits via 0x1403d04b0; count u32 at 0xb5c8 (SRTT 0xb31c). 0x280 bytes larger than SRTT."
+  },
+  {
+   "name": "h18_b95d60",
+   "offset": 46540,
+   "size": 64,
+   "writer": "0x1402a6aa0",
+   "handler": 18,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h17_b95d20",
+   "offset": 46604,
+   "size": 1024,
+   "writer": "0x1402a6a80",
+   "handler": 17,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "garage",
+   "offset": 47628,
+   "size": 17036,
+   "writer": "0x1402a52c0",
+   "handler": 5,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Count u32 at 0xba0c, 0x98 (152) 0x70-byte records from 0xba10 (0x1402a9d70), plus a field at 0xfc90 (the routine's first argument) that SRTT lacks: 8 bytes to 0xfc98 versus SRTT's 4 at 0xf9e4. Record byte +0x49 colour and +0x6c finish match SRTT (evidence)."
+  },
+  {
+   "name": "h23_b95eb0",
+   "offset": 64664,
+   "size": 260,
+   "writer": "0x1402a71a0",
+   "handler": 23,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Fields at 0xf9e8 and 0xf9ec."
+  },
+  {
+   "name": "h12_b96f50",
+   "offset": 64924,
+   "size": 237,
+   "writer": "0x1402a5bd0",
+   "handler": 12,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h30_b970b0",
+   "offset": 65161,
+   "size": 7,
+   "writer": "0x1402a5cf0",
+   "handler": 30,
+   "version": 68,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h16_b95cc0",
+   "offset": 65168,
+   "size": 128,
+   "writer": "0x1402a6770",
+   "handler": 16,
+   "version": 53,
+   "status": "opaque",
+   "notes": "Fields at 0xfbe0 and 0xfc40."
+  },
+  {
+   "name": "h08_b982d0",
+   "offset": 65296,
+   "size": 4008,
+   "writer": "0x1402a56a0",
+   "handler": 8,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h19_b98670",
+   "offset": 69304,
+   "size": 1000,
+   "writer": "0x1402a6b60",
+   "handler": 19,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Fields at 0x10c08-0x10db0."
+  },
+  {
+   "name": "h02_b98eb0",
+   "offset": 70304,
+   "size": 968,
+   "writer": "0x1402a5020",
+   "handler": 2,
+   "version": 1,
+   "status": "opaque",
+   "notes": "Count u32 at 0x10ff0 (< 0x3d), then 16-byte records from 0x10ff8."
+  },
+  {
+   "name": "h22_b95e60",
+   "offset": 71272,
+   "size": 2504,
+   "writer": "0x1402a7150",
+   "handler": 22,
+   "version": 1,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "h25_b95f40",
+   "offset": 73776,
+   "size": 8,
+   "writer": "0x1402a7540",
+   "handler": 25,
+   "version": 18,
+   "status": "opaque",
+   "notes": ""
+  },
+  {
+   "name": "wardrobe_alt",
+   "offset": 73784,
+   "size": 16396,
+   "writer": "0x1402a7790",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "u32 9 written by h29 at 0x12038; u32 at 0x1203c not in SRTT; count u32 at 0x12040 and up to 0x800 8-byte records from 0x12044 (0x1403ce060 flag 1). The 2026-11-28 SRTTR purchase was added here (count 56 -> 57, record at 0x12204)."
+  },
+  {
+   "name": "h28_state",
+   "offset": 90180,
+   "size": 12532,
+   "writer": "0x1402a7790",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "0x578-byte block at 0x16044 and three 0x2c buffers at 0x165bc/0x165e8/0x16614; 8-byte records at 0x16948 with count 0x169c8 (not in SRTT h28); second outfit count 0x169cc data 0x169d0; second saved-outfit set count 0x16b20 data 0x16b28; field pair 0x19028/0x1902c."
+  },
+  {
+   "name": "dlc_packs",
+   "offset": 102712,
+   "size": 1024,
+   "writer": "0x1402a7790",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Up to 0x40 16-byte entries for loaded packages whose name starts with 'dlc' (strnicmp); count u32 at 0x18fd0."
+  },
+  {
+   "name": "h28_flags",
+   "offset": 103736,
+   "size": 520,
+   "writer": "0x1402a7790",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Count u32 at 0x18fd0, 0x200-byte array from 0x18fd8."
+  },
+  {
+   "name": "garage_alt",
+   "offset": 104256,
+   "size": 2288,
+   "writer": "0x1402a7790",
+   "handler": 28,
+   "version": 92,
+   "status": "opaque",
+   "notes": "Count u32 at 0x191d8, up to 0x14 (20) 0x70-byte garage records from 0x191dc (0xb95870 with flag 1, the same routine as garage); field at 0x19aa0."
+  },
+  {
+   "name": "h29_b96190",
+   "offset": 106544,
+   "size": 2232,
+   "writer": "0x1402a80d0",
+   "handler": 29,
+   "version": 1,
+   "status": "opaque",
+   "notes": "h29 copies 0xe20 bytes to 0x1a030, which overruns the 0x1aa00 build buffer by 0x450; only the first 0x8b8 bytes reach the file. All zero in every fixture (as in SRTT)."
+  }
+ ]
+}

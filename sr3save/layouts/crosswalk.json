@@ -1,0 +1,278 @@
+[
+ {
+  "section": "header",
+  "srtt": "header",
+  "srttr": "header",
+  "relation": "identical"
+ },
+ {
+  "section": "player_state",
+  "srtt": "player_state",
+  "srttr": "player_state",
+  "relation": "identical"
+ },
+ {
+  "section": "player_appearance",
+  "srtt": "player_appearance",
+  "srttr": "player_appearance",
+  "relation": "identical"
+ },
+ {
+  "section": "player_misc",
+  "srtt": "player_misc",
+  "srttr": "player_misc",
+  "relation": "identical"
+ },
+ {
+  "section": "h03_b95c10",
+  "srtt": "h03_b95c10",
+  "srttr": "h03_b95c10",
+  "relation": "identical"
+ },
+ {
+  "section": "mission_state",
+  "srtt": "mission_state",
+  "srttr": "mission_state",
+  "relation": "identical"
+ },
+ {
+  "section": "mission_flags",
+  "srtt": "mission_flags",
+  "srttr": "mission_flags",
+  "relation": "identical"
+ },
+ {
+  "section": "h15_b959e0",
+  "srtt": "h15_b959e0",
+  "srttr": "h15_b959e0",
+  "relation": "identical"
+ },
+ {
+  "section": "h26_b95de0",
+  "srtt": "h26_b95de0",
+  "srttr": "h26_b95de0",
+  "relation": "identical"
+ },
+ {
+  "section": "h21_b95da0",
+  "srtt": "h21_b95da0",
+  "srttr": "h21_b95da0",
+  "relation": "identical"
+ },
+ {
+  "section": "h20_b986b0",
+  "srtt": "h20_b986b0",
+  "srttr": "h20_b986b0",
+  "relation": "identical"
+ },
+ {
+  "section": "stats",
+  "srtt": "stats",
+  "srttr": "stats",
+  "relation": "identical"
+ },
+ {
+  "section": "missions",
+  "srtt": "missions",
+  "srttr": "missions",
+  "relation": "identical"
+ },
+ {
+  "section": "timers",
+  "srtt": "timers",
+  "srttr": "timers",
+  "relation": "identical"
+ },
+ {
+  "section": "h10_b95b30",
+  "srtt": "h10_b95b30",
+  "srttr": "h10_b95b30",
+  "relation": "identical"
+ },
+ {
+  "section": "h04_b96a00",
+  "srtt": "h04_b96a00",
+  "srttr": "h04_b96a00",
+  "relation": "identical"
+ },
+ {
+  "section": "player_counters",
+  "srtt": "player_counters",
+  "srttr": "player_counters",
+  "relation": "identical"
+ },
+ {
+  "section": "player_stats",
+  "srtt": "player_stats",
+  "srttr": "player_stats",
+  "relation": "identical"
+ },
+ {
+  "section": "player_floats",
+  "srtt": "player_floats",
+  "srttr": "player_floats",
+  "relation": "identical"
+ },
+ {
+  "section": "player_stats_tail",
+  "srtt": "player_stats_tail",
+  "srttr": "player_stats_tail",
+  "relation": "identical"
+ },
+ {
+  "section": "cash_and_stats",
+  "srtt": "cash_and_stats",
+  "srttr": "cash_and_stats",
+  "relation": "identical"
+ },
+ {
+  "section": "h24_b97960",
+  "srtt": "h24_b97960",
+  "srttr": "h24_b97960",
+  "relation": "identical"
+ },
+ {
+  "section": "player_flags",
+  "srtt": "player_flags",
+  "srttr": "player_flags",
+  "relation": "identical"
+ },
+ {
+  "section": "h09_b990e0",
+  "srtt": "h09_b990e0",
+  "srttr": "h09_b990e0",
+  "relation": "identical"
+ },
+ {
+  "section": "h13_tail",
+  "srtt": "h13_tail",
+  "srttr": "h13_tail",
+  "relation": "identical"
+ },
+ {
+  "section": "wardrobe",
+  "srtt": "wardrobe",
+  "srttr": "wardrobe",
+  "relation": "identical"
+ },
+ {
+  "section": "outfit",
+  "srtt": "outfit",
+  "srttr": "outfit",
+  "relation": "reformatted"
+ },
+ {
+  "section": "saved_outfits",
+  "srtt": "saved_outfits",
+  "srttr": "saved_outfits",
+  "relation": "reformatted"
+ },
+ {
+  "section": "h18_b95d60",
+  "srtt": "h18_b95d60",
+  "srttr": "h18_b95d60",
+  "relation": "shifted"
+ },
+ {
+  "section": "h17_b95d20",
+  "srtt": "h17_b95d20",
+  "srttr": "h17_b95d20",
+  "relation": "shifted"
+ },
+ {
+  "section": "garage",
+  "srtt": "garage",
+  "srttr": "garage",
+  "relation": "reformatted"
+ },
+ {
+  "section": "h23_b95eb0",
+  "srtt": "h23_b95eb0",
+  "srttr": "h23_b95eb0",
+  "relation": "shifted"
+ },
+ {
+  "section": "h12_b96f50",
+  "srtt": "h12_b96f50",
+  "srttr": "h12_b96f50",
+  "relation": "shifted"
+ },
+ {
+  "section": "h30_b970b0",
+  "srtt": "h30_b970b0",
+  "srttr": "h30_b970b0",
+  "relation": "shifted"
+ },
+ {
+  "section": "h16_b95cc0",
+  "srtt": "h16_b95cc0",
+  "srttr": "h16_b95cc0",
+  "relation": "shifted"
+ },
+ {
+  "section": "h08_b982d0",
+  "srtt": "h08_b982d0",
+  "srttr": "h08_b982d0",
+  "relation": "shifted"
+ },
+ {
+  "section": "h19_b98670",
+  "srtt": "h19_b98670",
+  "srttr": "h19_b98670",
+  "relation": "shifted"
+ },
+ {
+  "section": "h02_b98eb0",
+  "srtt": "h02_b98eb0",
+  "srttr": "h02_b98eb0",
+  "relation": "shifted"
+ },
+ {
+  "section": "h22_b95e60",
+  "srtt": "h22_b95e60",
+  "srttr": "h22_b95e60",
+  "relation": "shifted"
+ },
+ {
+  "section": "h25_b95f40",
+  "srtt": "h25_b95f40",
+  "srttr": "h25_b95f40",
+  "relation": "shifted"
+ },
+ {
+  "section": "wardrobe_alt",
+  "srtt": "wardrobe_alt",
+  "srttr": "wardrobe_alt",
+  "relation": "reformatted"
+ },
+ {
+  "section": "h28_state",
+  "srtt": "h28_state",
+  "srttr": "h28_state",
+  "relation": "reformatted"
+ },
+ {
+  "section": "dlc_packs",
+  "srtt": "dlc_packs",
+  "srttr": "dlc_packs",
+  "relation": "shifted"
+ },
+ {
+  "section": "h28_flags",
+  "srtt": "h28_flags",
+  "srttr": "h28_flags",
+  "relation": "shifted"
+ },
+ {
+  "section": "garage_alt",
+  "srtt": "garage_alt",
+  "srttr": "garage_alt",
+  "relation": "shifted"
+ },
+ {
+  "section": "h29_b96190",
+  "srtt": "h29_b96190",
+  "srttr": "h29_b96190",
+  "relation": "reformatted"
+ }
+]
