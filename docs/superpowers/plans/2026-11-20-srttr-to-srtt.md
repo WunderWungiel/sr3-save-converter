@@ -19,6 +19,8 @@ Corrodias’s editor is Java. At revision 8c2e0bd6abe8ddfa2c68760ae465109be7e0eb
 
 ## Implementation sequence and acceptance gates
 
+From 2026-11-28, the remaining work follows the [RE-driven implementation plan](2026-11-28-re-driven-conversion.md). It derives the formats from the two executables, and keeps in-game sessions for final qualification.
+
 - [x] **1. Inventory the corpus.** Implement a read-only fixture scanner for ZIP, RAR and 7z. Record archive, full member path, logical set, slot number, file role, byte length, SHA-256 and header signature. Keep separate roots separate when basenames collide. Produce one reproducible manifest for all six archives and flag duplicates by hash. Archive handling can remain a research tool while the initial converter accepts extracted files and folders.
 
   With the six fixture archives in your local `examples/` directory, run `python3 tools/inventory.py examples > docs/fixture-manifest.json` from the repository root. This requires Python 3.8 or later and libarchive's `bsdtar` on PATH. The manifest uses the archive path and the member's parent directory together to identify a save set. A parent of `.` denotes the archive root. The header signature is the first 32 bytes in hexadecimal, or the entire file for shorter members.
