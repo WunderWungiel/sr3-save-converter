@@ -248,6 +248,13 @@ class SectionCodec:
             yield at, seg
             at += self._width(seg)
 
+    def array_offset(self, edition: str, array: str) -> int:
+        """Byte offset of an array's first record inside the section."""
+        for at, seg in self._placed(edition):
+            if seg[0] == "array" and seg[1] == array:
+                return at
+        raise KeyError(f"{self.section} has no array {array!r} in {edition}")
+
     def size(self, edition) -> int:
         return sum(self._width(seg) for seg in self._spec(edition))
 

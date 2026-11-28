@@ -61,6 +61,40 @@ The loader (`0x8232a0` → `0x820a40`) sets `unk` to 0 and overwrites the self-p
 
 Codecs: [`sr3save/records.py`](../../sr3save/records.py). Tests: [`tests/test_records.py`](../../tests/test_records.py).
 
-## Content IDs (for Task 9)
+## Content IDs
 
-The CRC primitive also has a pointer-free form, SRTT `0xda28a0`. Item IDs such as `0xff02b6bc` may be name hashes. Task 9 checks that against the table loaders.
+Data: [`sr3save/layouts/ids.json`](../../sr3save/layouts/ids.json), built by [`tools/build_ids.py`](../../tools/build_ids.py) from both installs through [`sr3save/tables.py`](../../sr3save/tables.py) and [`sr3save/vpp.py`](../../sr3save/vpp.py). It holds numeric `[srtt_id, srttr_id]` pairs only, with `null` where one edition lacks the content.
+
+**Name hashes.** SRTT `0xda2a90` runs the slot CRC primitive (seed 0, no final inversion) over a string, passing each byte through `tolower`. The item-table loader (`0x8285f0`) stores that hash of each `<Name>` at item definition `+0x0c` (table `0x56e2f48`, stride `0x7c`). The owned-item writer (`0x822810`) and the saved-outfit writer (`0x823110`) write that word. Matching against the tables confirms the same derivation for:
+
+| Slot field | Hashed table key | Coverage in the fixtures |
+|---|---|---|
+| Owned items (`wardrobe`, `wardrobe_alt`) and saved-outfit pieces | `<Name>` of `customization_items.xtbl` and `dlcN_customization_items.xtbl` | All 208 SRTT IDs and 312 of 313 SRTTR IDs |
+| Outfit IDs (`outfit`, `h28_state`) | `<Name>` of `customization_outfits.xtbl` and `dlcN_customization_outfits.xtbl` | All 24 and all 39 |
+| Cheats, header `0xcc` count, IDs from `0xd0` (h14, SRTT `0xb95af0`) | `<UnlockString>` of `cheats.xtbl`, capacity 200 (`0x6fa890`) | All 13 and all 96 |
+
+So a name that exists in both games has the same ID in both. The two editions define the same 151 cheats, the same 84 outfits, and the same items except `hat_m_dallas`. That hat exists only in SRTTR's `dlc4.vpp_pc`. SRTTR's `misc_tables.vpp_pc` also carries a `dlc4_customization_items.xtbl` that differs from the one in `dlc4.vpp_pc`, so `tables.py` reads names from every copy of a table.
+
+The SRTT writers file content by where it's defined. Owned items and outfit IDs whose names are in the base `misc_tables` table go in the flag-0 list. Names from a DLC table go in flag 1. This held for every SRTT fixture: 1,674 base items in `wardrobe`, 836 DLC items in `wardrobe_alt`, and the same for outfit IDs. A saved outfit goes to flag 1 when any of its pieces lies past the base-table boundary `0x56e2f0c` (`0x823110`). `ids.json` therefore splits items and outfits into `item`/`item_dlc` and `outfit`/`outfit_dlc` by SRTT's definition.
+
+**Vehicles.** The garage record's u16 at `+0x0c` is the vehicle info-slot index, which the loader passes to the garage list unchanged (`0xb95990` → `0x5f6760`). The base table's vehicles whose `<Framework>` is absent or `main` take 0, 1, 2, … in file order (`0xacd730` → `0xacd530`). For each DLC pack, `0xacd980` reads `<Info_Slot_Index>` from the first vehicle of `dlcN_vehicles.xtbl` whose `<Framework>` is that pack. It then numbers that pack's vehicles consecutively from there. SRTTR `0x14071db10` → `0x140727490` does the same. SRTTR's `vehicles.xtbl` also lists the 17 DLC vehicles with their frameworks and interleaves dlc3 with dlc2, but the framework filter puts them back in pack order. Both editions give 0–103 for the base vehicles, 104–110 for dlc1, 111–118 for dlc2 and 119–120 for dlc3. That matches the fixtures, where both editions own the same DLC indices. All 121 pairs are identities.
+
+**Paint and customisation.** `vehicle_cust_color_pool.xtbl` has the same 694 paints in the same order in both editions. Only their shader values differ. `custvehiclecolors`, `custvehiclecolorslots`, `custvehiclecomponents`, `custvehiclepaints`, `custvehicleslots`, `custvehicleother`, `vehicle_cust_color_sets`, `vehicle_cust_slots` and `vehicle_cust_template` are identical apart from whitespace. So the garage customisation blob is copied byte for byte. `convert.content_ids()` refuses an `ids.json` whose paint indices differ.
+
+## Packfiles
+
+Both games read packfile version 6 (magic `0x51890ace`), laid out for each build's word size. See the docstring of [`sr3save/vpp.py`](../../sr3save/vpp.py). SRTT: 0x800-byte blocks, 32-bit header fields and 24-byte entries, and one zlib stream per file that ends at a flush point with no final block. SRTTR: 0x1000-byte blocks, 64-bit fields and 48-byte entries, and LZ4 blocks behind a 16-byte `0x0feedbee`/`0x00badbee` chunk header. Every entry of both `misc_tables.vpp_pc` files unpacks to its directory size.
+
+## Slot conversion
+
+[`sr3save/convert.py`](../../sr3save/convert.py) copies the `identical` and `shifted` sections and converts the others through the codecs. It merges each flag-0/flag-1 pair, remaps the IDs and splits the result again by the SRTT rules above, with flag-0 overflow spilling into flag 1. In the header it:
+
+- Writes version 94, 1 and build `0xf0f6e` at `0x08`–`0x13`, as `0xb992e0` does.
+- Remaps the cheat list.
+- Masks the 32-byte package bitset at `0xa4`. That bitset is written from the loaded packages (`0x481e30`), and the loader only stores it for a package check (`0xbbfc00`, `0xbc0320`). So the converter keeps only bits the GOG build writes: the union over all GOG captures and GOG-loaded fixtures.
+
+SRTTR-only header fields of the codecs must be zero. Self-pointers and writer slack are not data. A copied section is also scanned for aligned words that are IDs only SRTTR defines.
+
+`dlc_packs` is copied unchanged. Both editions list the same 21 package records, in a different order, and with a flags byte that differs in bit `0x10` (`0x55` against `0x45`). Task 11 checks that SRTT accepts the copied form.
+
+**Remaining diagnostics on the owner's holding slots.** Each of the four slots gives exactly one: `unmapped_id` in `wardrobe_alt` at `0x12044`, owned item `0xc1dec751` (`hat_m_dallas`). That item exists only in Remastered's `dlc4.vpp_pc`, and SRTT has no definition for it. The same diagnostic comes up in 18 of the 52 SRTTR fixtures, and nothing else does.
