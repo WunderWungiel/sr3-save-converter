@@ -18,7 +18,7 @@ Steam Remote Storage is reached through `SteamInternal_ContextInit(&PTR_FUN_1411
 | Directory entry | `0x1402a3920` from the summary built by `0x1402a87a0` | The same fields as SRTT. See [companions.md](companions.md). |
 | Directory reset | `0x1402a9f50` | Clears 40 entries and recomputes the CRC. |
 | CRC primitive | `0x14083cb80` | Same as SRTT `0xda2970`. See [integrity.md](integrity.md). |
-| Profile | `0x1402dfdf0`, `0x1402dff70` ("save_profile", "DEF_PROFILE") | To be read in Task 8. |
+| Profile | `0x1402dfdf0`, `0x1402dff70` ("save_profile", "DEF_PROFILE") | Reader `0x1402dfdf0` → task `0x1402e08d0` (accepts up to `0x4228` bytes) → `0x1402df2e0`. Writer copies the struct with `0x1402df160`. Layout: [companions.md](companions.md#profile-sr3def_profile). |
 
 | Slot builder | `0x1402a9ba0` | Walks the 32-entry section handler table at `0x140dd1aa0` (40-byte entries: save, load, co-op save, co-op load, minimum version). Same order and versions as SRTT. |
 | Slot buffer | `0x1402a36e0` | Allocates and zeroes `0x1aa00` bytes, then builds, checksums and queues. |

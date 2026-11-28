@@ -1,6 +1,6 @@
 # Companion files: save directory and profile
 
-Builds: SRTT GOG changelist 985785 (`SaintsRowTheThird_DX11.exe`), SRTTR Steam build 7026541 (`SRTTR.exe`). Code: [`sr3save/directory.py`](../../sr3save/directory.py). Tests: [`tests/test_companions.py`](../../tests/test_companions.py).
+Builds: SRTT GOG changelist 985785 (`SaintsRowTheThird_DX11.exe`), SRTTR Steam build 7026541 (`SRTTR.exe`). Code: [`sr3save/directory.py`](../../sr3save/directory.py), [`sr3save/profile.py`](../../sr3save/profile.py). Tests: [`tests/test_companions.py`](../../tests/test_companions.py).
 
 ## Directory `savedir.sr3d_pc`
 
@@ -45,8 +45,51 @@ Fields in write order, with widths in bits and where the summary builder takes t
 
 ## Profile `sr3DEF_PROFILE`
 
-Not yet decoded. What's known:
+Both writers copy the in-memory profile struct as it is (SRTT `0x704d30` → `0x704cc0`, struct at `0x4906e48`; SRTTR `0x1402dff70` → `0x1402df160`, struct at `0x1415af3f0`). The file has no integrity word ([integrity.md](integrity.md)). Its layout comes from the code that uses the struct. The two editions agree up to `0x3008`, where 64-bit pointers move SRTTR's later fields by 8 bytes.
 
-- Both writers (SRTT `0x704d30` → `0x704cc0`; SRTTR `0x1402dff70`) copy an in-memory struct as it is: SRTT `0x4248` = 16,968 bytes, SRTTR `0x4228` = 16,936 bytes. There is no field serializer to read the layout from, so the layout has to come from the code that uses the struct.
-- Before the copy, each writer refreshes a block at a pointer the struct holds. It stores a version (SRTT `0x10`, SRTTR `0x11`), 25 u32 from one source (`0x840190` / `0x1404025a0`) and two values taken from the live session or a fallback. The file's own first word is not that version.
-- SRTTR fixtures from older Remastered builds are 16,920 bytes, and build 7026541 loads and writes 16,936 (`0x1402dfdf0` reads `0x4228`). Whether it accepts the shorter file, and how it extends it, is still open.
+| SRTT | SRTTR | Field | Users |
+|---|---|---|---|
+| `0x0000` | `0x0000` | Two 4 KB pages of tracked stats | Writer `0x70fef0`, reader `0x710aa0` |
+| `0x2000` | `0x2000` | Stats block, `stats_block_size` bytes of a `0x1000` region | Below |
+| `0x3000` | `0x3000` | Used length of each stats page, u32 ×2 | Stats writer and reader |
+| `0x3008` | `0x3008` | `stats_block_size`: `0x400` (SRTT) or `0x148` (SRTTR). SRTTR pads it to 8 bytes. | `0x704d30`, `0x1402dff70` |
+| `0x300c` | `0x3010` | `stats_block_ptr`: the writer's buffer address + `0x2000` | Runtime value, see below |
+| `0x3010` | `0x3018` | `saved_time`, u64. Zero in every fixture. | SRTT `0x704860`, SRTTR `_time64` |
+| `0x3018` | `0x3020` | `loaded`, `save_pending`, `refresh_stats` and one pad byte | Overwritten on load |
+| `0x301c` | `0x3024` | Bindings version 5, key-binding count, pad-binding count | SRTT `0x7cd5b0`, `0x705360`; SRTTR `0x1402df510` |
+| `0x3028` | `0x3030` | Key bindings, 20 bytes each: 164 (SRTT), 162 (SRTTR 7026541) or 161 (older SRTTR) | Same |
+| `0x3cf8` | `0x3cd8` (`0x3cc8`) | Pad bindings, 40 bytes each, 34 | Same |
+
+### Tracked stats: the profile's progress
+
+The stats pages hold one length-prefixed record (a u8 length, then the bytes) for each tracked stat that `0x7129d0` loads from `stats.xtbl`, with types such as `integer`, `money`, `time`, `distance`, `percent` and `complex`. `0x712660` builds the achievements from `achievements.xtbl` on top of these stats. The writer starts a new page when a record would end past `0xfff`. The reader checks that it read exactly as many records as the table has. If it didn't, it resets the stats to their defaults (`0x710090`) and flags the profile.
+
+In every fixture from both editions, the 179 records have the same length sequence and fit in page 0 (891 bytes). `progress_fields` is `{"tracked_stats"}`: these records are profile-wide counters, such as money earned and distance driven, that achievements are measured against. The names of the stats are in `stats.xtbl` inside the game's packfiles. They aren't needed to copy the records by index, because the counts and shapes match.
+
+### Stats block
+
+The loaders (SRTT `0x705090`, SRTTR `0x1402e0300`) reset the block with a "DAMAGED GAMER PROFILE STATS" message when its version is wrong. SRTTR also migrates versions `0xf` and `0x10`. Fields:
+
+| Field | SRTT (v`0x10`) | SRTTR (v`0x11`) | Source |
+|---|---|---|---|
+| `game_options` | `+0x04`, 100 bytes | `+0xc0`, 132 bytes | Options object, version 5 (SRTT `0x840190`, applied by `0x840380`: flags, camera, audio and similar settings) |
+| `coop_a`, `coop_b` | `+0x68`, `+0x6c` | `+0x10`, `+0x14` | Two co-op settings (SRTT `0x7017b0`/`0x7017a0`, also used by `0x703080` with `friendly_fire` and similar). The editions are paired by setter order. |
+| `unidentified_a8` | `+0x124`, `0xa8` | `+0x18`, `0xa8` | SRTT `0x6e33f0` from `0x48fb220`, SRTTR `0x140262920` |
+| `srtt_online` | `+0x70`, `0xb4` | — | `0xbd9e90` from `0x5e51d48`, the original's online-service block. Zero in every fixture, and not carried over. |
+| `srtt_flag_1cc` | `+0x1cc` | — | Cleared by `0x704c60` |
+| `srttr_word_08` | — | `+0x08`, u64 | Always `0x141` (`0x1402df220`) |
+| `<edition>_block_tail` | `+0x1cd..0x400` | `+0x144..0x148` | Zero in every fixture |
+
+### Runtime values
+
+`stats_block_ptr` is not a file offset. The writer copies the struct into a pool buffer, and `0x704c60`/`0x1402df220` point it at that buffer plus `0x2000`. On load, SRTT `0x705410` and SRTTR `0x1402df2e0` first build a default struct on the stack and copy the file over it. Then they overwrite the pointer with the stack buffer's own `+0x2000` and set the three flags (1, 0, 0). So a writer can store any value there. The codec keeps it for a byte-identical round trip.
+
+### Key bindings and the 16-byte difference
+
+A key binding is five i32: `action` (its index, 0 to capacity − 1, normally in order), two inputs below `0x100`, and two modifiers that are −1 or below 7 (SRTT `0x5bb7b0`). A pad binding is 40 bytes (`0x5bb8b0`). The codec keeps pad bindings raw. SRTT applies the table only when the version is 5 and the counts are exactly 164 and 34 (`0x705360`). SRTTR requires 162 and 34 (`0x1402df510`). Otherwise the game's default bindings stay.
+
+The 16,920-byte profiles from older Remastered builds have room for 161 key bindings instead of 162. That's 20 bytes less. SRTTR then pads 4 bytes to reach the 8-byte alignment of the pad-binding table (`0x3cc4` → `0x3cc8`), so the net difference is 16 bytes. Everything before `0x3028` is at the same offset in both sizes.
+
+Build 7026541 accepts the shorter file. Its load task `0x1402e08d0` reads any file of at most `0x4228` bytes, and `0x1402df2e0` copies `0x4228` bytes over the default struct. The stats pages, the stats block and the header load normally. The binding counts (161) fail the check, so default bindings apply, and the next save writes the 16,936-byte layout.
+
+For conversion, the tracked stats carry over by index. The options and bindings are per-edition settings. SRTT ignores bindings with other counts, and SRTT and SRTTR action numbers aren't mapped, so a converted profile should take its settings from SRTT defaults or a native SRTT profile (Task 10).

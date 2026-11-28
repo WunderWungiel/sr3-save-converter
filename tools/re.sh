@@ -22,4 +22,4 @@ fi
 "$headless" "$project" "$edition" -process -noanalysis -readOnly \
   -scriptPath "$repo/tools/ghidra" -postScript "$(basename "$script")" "$@" < /dev/null > "$log" 2>&1 \
   || { tail -20 "$log" >&2; exit 1; }
-grep -E '^INFO .*(FindRefs|Decompile|Dump)[A-Za-z]*:|SCRIPT ERROR' "$log" | sed 's/^INFO  //' || true
+grep -E '^INFO .*(FindRefs|FindRange|Decompile|Dump)[A-Za-z]*:|SCRIPT ERROR' "$log" | sed 's/^INFO  //' || true

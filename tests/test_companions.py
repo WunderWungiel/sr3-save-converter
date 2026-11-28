@@ -5,6 +5,7 @@ import unittest
 from sr3save import integrity, parse_slot
 from sr3save.directory import (LIVE_FIELDS, Directory, DirectoryEntry, entry_for_slot,
                                parse_directory, serialize_directory)
+from sr3save.profile import parse_profile, serialize_profile
 from tests.fixtures import native_files
 
 EDITIONS = ("srtt", "srttr")
@@ -96,6 +97,56 @@ class DirectoryTest(unittest.TestCase):
         out = serialize_directory(directory)
         self.assertEqual(len(out), 608)
         self.assertTrue(integrity.verify(out, "directory", "srtt"))
+
+
+class ProfileTest(unittest.TestCase):
+    def test_profile_roundtrip_both_srttr_sizes(self):
+        sizes = {}
+        for label, data in native_files("profile", "srttr"):
+            with self.subTest(label=label):
+                profile = parse_profile(data, "srttr")
+                self.assertEqual(serialize_profile(profile), data)
+                sizes[len(data)] = profile.fields["key_binding_capacity"]
+        self.assertEqual(sizes, {16920: 161, 16936: 162})
+
+    def test_profile_roundtrip_srtt(self):
+        files = native_files("profile", "srtt")
+        self.assertTrue(files)
+        for label, data in files:
+            with self.subTest(label=label):
+                profile = parse_profile(data, "srtt")
+                self.assertEqual(len(data), 16968)
+                self.assertEqual(profile.fields["key_binding_capacity"], 164)
+                self.assertEqual(serialize_profile(profile), data)
+
+    def test_progress_is_tracked_stats(self):
+        label, data = native_files("profile", "srttr")[0]
+        profile = parse_profile(data, "srttr")
+        self.assertEqual(profile.progress_fields, {"tracked_stats"})
+        self.assertLessEqual(profile.progress_fields, set(profile.fields))
+
+    def test_tracked_stats_have_one_shape_in_both_editions(self):
+        shapes = {tuple(len(r) for r in parse_profile(data, edition).fields["tracked_stats"])
+                  for edition in EDITIONS for label, data in native_files("profile", edition)}
+        self.assertEqual(len(shapes), 1)
+        self.assertEqual(len(next(iter(shapes))), 179)
+
+    def test_serialize_repacks_changed_stat(self):
+        label, data = native_files("profile", "srtt")[0]
+        profile = parse_profile(data, "srtt")
+        profile.fields["tracked_stats"][0] = b"\x01\x02\x03\x04\x05\x06"
+        out = serialize_profile(profile)
+        self.assertEqual(len(out), len(data))
+        again = parse_profile(out, "srtt")
+        self.assertEqual(again.fields["tracked_stats"][0], b"\x01\x02\x03\x04\x05\x06")
+        self.assertEqual(again.fields["tracked_stats"][1:], profile.fields["tracked_stats"][1:])
+
+    def test_profile_wrong_length_rejected(self):
+        label, data = native_files("profile", "srtt")[0]
+        with self.assertRaises(ValueError):
+            parse_profile(data, "srttr")
+        with self.assertRaises(ValueError):
+            parse_profile(data[:-1], "srtt")
 
 
 if __name__ == "__main__":
