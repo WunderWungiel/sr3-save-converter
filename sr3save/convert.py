@@ -16,10 +16,14 @@ The header is rebuilt as SRTT 0xb992e0 writes it. Anything that can't be carried
 from dataclasses import dataclass
 import functools
 import json
+from pathlib import Path
+import re
 import struct
 from typing import Dict, List, Optional, Set, Tuple
 
-from sr3save import integrity, layout
+from sr3save import integrity, layout, locations
+from sr3save.directory import Directory, entry_for_slot, parse_directory, serialize_directory
+from sr3save.profile import Profile, parse_profile, serialize_profile
 from sr3save.edition import detect_edition
 from sr3save.records import CODECS, CapacityExceeded
 from sr3save.slot import Slot, parse_slot, serialize_slot
@@ -34,7 +38,11 @@ PACK_BITS_AT, PACK_BITS_SIZE = 0xA4, 0x20
 # the union over all 14 GOG captures and 6 GOG-loaded fixtures.
 SRTT_PACK_BITS = bytes.fromhex("00f0ffff0730") + bytes(PACK_BITS_SIZE - 6)
 GARAGE_SPLIT = 0x67
-DIAGNOSTIC_KINDS = {"unmapped_id", "capacity", "srttr_only", "unresolved_section"}
+DIAGNOSTIC_KINDS = {"unmapped_id", "capacity", "srttr_only", "unresolved_section",
+                    "missing_companion", "dangling_entry"}
+# Kinds that describe the input set rather than a value lost in conversion. They make the output
+# partial (CLI exit 2) but don't block writing it.
+INPUT_KINDS = {"missing_companion", "dangling_entry"}
 
 
 @dataclass
@@ -43,6 +51,7 @@ class Diagnostic:
     offset: Optional[int]
     kind: str
     message: str
+    file: Optional[str] = None      # output file name, set by convert_set
 
     def __post_init__(self):
         if self.kind not in DIAGNOSTIC_KINDS:
@@ -329,3 +338,161 @@ def convert_slot(src: bytes, allow_partial: bool = False) -> ConversionResult:
         return ConversionResult(None, ctx.diagnostics)
     data = serialize_slot(Slot("srtt", out))
     return ConversionResult(None if ctx.diagnostics and not allow_partial else data, ctx.diagnostics)
+
+
+# --- whole save sets ----------------------------------------------------------------------------
+
+SLOT_FILE = re.compile(r"sr3save_([0-9]{2})\.sr3s_pc")
+DIRECTORY_FILE, PROFILE_FILE = "savedir.sr3d_pc", "sr3def_profile"
+TRACKED_STATS = 179     # records stats.xtbl defines in both editions (docs/re/companions.md)
+
+
+class Refused(Exception):
+    """convert_set will not write: the output folder is occupied, live, or the input is ambiguous."""
+
+
+def slot_file(number: int) -> str:
+    return f"sr3save_{number:02d}.sr3s_pc"
+
+
+def _inputs(src_dir: Path):
+    """({slot number: path}, directory path or None, profile path or None), matched ignoring case."""
+    slots, companions = {}, {}
+    for path in sorted(src_dir.iterdir()):
+        if not path.is_file():
+            continue
+        name = path.name.casefold()
+        match = SLOT_FILE.fullmatch(name)
+        key = int(match.group(1)) if match else name if name in (DIRECTORY_FILE, PROFILE_FILE) else None
+        if key is None:
+            continue
+        found = slots if match else companions
+        if key in found:
+            raise Refused(f"{found[key].name} and {path.name} differ only in case")
+        found[key] = path
+    return slots, companions.get(DIRECTORY_FILE), companions.get(PROFILE_FILE)
+
+
+def _check_output(out_dir: Path, src_dir: Path):
+    target = out_dir.resolve()
+    for folder in (*locations.SAVE_FOLDERS.values(), src_dir):
+        live = folder.resolve()
+        if target == live or live in target.parents:
+            raise Refused(f"{out_dir} is inside {folder}, a save folder; convert into a new, empty folder")
+    if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
+        raise Refused(f"{out_dir} is not an empty folder")
+
+
+def convert_profile(data: bytes) -> Tuple[bytes, List[Diagnostic]]:
+    """An SRTT profile with the source's progress (``progress_fields``) and SRTT's default settings.
+
+    The game options are written with version 0 and the binding tables empty: SRTT applies the
+    options only at version 5 (0x8401b0) and the bindings only at counts 164/34 (0x705360), so it
+    keeps its defaults. The two co-op settings are copied (they pair by setter order)."""
+    source = parse_profile(data, "srttr").fields
+    diagnostics = []
+    stats = source["tracked_stats"]
+    if len(stats) != TRACKED_STATS:
+        diagnostics.append(Diagnostic("tracked_stats", None, "unresolved_section",
+                                      f"{len(stats)} tracked stats, SRTT reads {TRACKED_STATS}"))
+    if any(source["unidentified_a8"]):
+        diagnostics.append(Diagnostic("unidentified_a8", None, "unresolved_section",
+                                      "unidentified stats-block field is set and is not carried over"))
+    fields = {"key_binding_capacity": 164, "tracked_stats": stats, "saved_time": source["saved_time"],
+              "coop_a": source["coop_a"], "coop_b": source["coop_b"]}
+    return serialize_profile(Profile("srtt", fields)), diagnostics
+
+
+def blocking(diagnostics: List[Diagnostic]) -> bool:
+    return any(d.kind not in INPUT_KINDS for d in diagnostics)
+
+
+def convert_set(src_dir: Path, out_dir: Path, slots: Optional[List[int]] = None,
+                allow_partial: bool = False) -> List[Diagnostic]:
+    """Convert an SRTTR save folder into a new SRTT save folder.
+
+    Files are built in ``out_dir/.staging`` and moved into place only when every one of them was
+    built. With a diagnostic that loses a value, nothing is written unless ``allow_partial``.
+    Raises ``Refused`` before reading anything if ``out_dir`` is occupied or a save folder."""
+    src_dir, out_dir = Path(src_dir), Path(out_dir)
+    _check_output(out_dir, src_dir)
+    slot_paths, directory_path, profile_path = _inputs(src_dir)
+    diagnostics: List[Diagnostic] = []
+
+    def report(file, diags):
+        for d in diags:
+            d.file = file
+            diagnostics.append(d)
+
+    source_dir = None
+    if directory_path is None:
+        report(DIRECTORY_FILE, [Diagnostic("directory", None, "missing_companion",
+                                           "no source directory: the load menu's live counts start at 0")])
+    else:
+        source_dir = parse_directory(directory_path.read_bytes(), "srttr")
+    if profile_path is None:
+        report(PROFILE_FILE, [Diagnostic("profile", None, "missing_companion",
+                                         "no source profile: no profile is written")])
+
+    wanted = sorted(slot_paths) if slots is None else sorted(set(slots))
+    for number in wanted:
+        if number not in slot_paths:
+            raise Refused(f"there is no {slot_file(number)} in {src_dir}")
+    if source_dir is not None:
+        for entry in source_dir.entries:
+            if entry.used and entry.slot not in slot_paths and (slots is None or entry.slot in wanted):
+                report(DIRECTORY_FILE, [Diagnostic("directory", None, "dangling_entry",
+                                                   f"the directory lists {slot_file(entry.slot)}, which is missing")])
+
+    outputs: Dict[str, bytes] = {}
+    entries = Directory.empty("srtt").entries
+    for number in wanted:
+        name = slot_file(number)
+        if number >= len(entries):
+            report(name, [Diagnostic("directory", None, "capacity",
+                                     f"SRTT lists slots 0-{len(entries) - 1} only; slot {number} is not converted")])
+            continue
+        result = convert_slot(slot_paths[number].read_bytes(), allow_partial=True)
+        report(name, result.diagnostics)
+        outputs[name] = result.data
+        base = None
+        if source_dir is not None:
+            base = source_dir.entries[number]
+            if not base.used:
+                report(DIRECTORY_FILE, [Diagnostic("directory", None, "missing_companion",
+                                                   f"the directory has no entry for {name}")])
+                base = None
+        entries[number] = entry_for_slot(result.data, number, base=base)
+    if outputs:
+        outputs[DIRECTORY_FILE] = serialize_directory(Directory("srtt", entries))
+    if profile_path is not None:
+        data, diags = convert_profile(profile_path.read_bytes())
+        report(PROFILE_FILE, diags)
+        outputs[PROFILE_FILE] = data
+
+    if blocking(diagnostics) and not allow_partial:
+        return diagnostics
+    _publish(out_dir, outputs)
+    return diagnostics
+
+
+def _publish(out_dir: Path, outputs: Dict[str, bytes]):
+    created = not out_dir.exists()
+    staging = out_dir / ".staging"
+    try:
+        staging.mkdir(parents=True)
+        for name, data in outputs.items():
+            (staging / name).write_bytes(data)
+        for name in outputs:
+            (staging / name).replace(out_dir / name)
+        staging.rmdir()
+    except BaseException:
+        for name in outputs:
+            for path in (staging / name, out_dir / name):
+                if path.exists():
+                    path.unlink()
+        if staging.exists():
+            staging.rmdir()
+        if created and out_dir.exists() and not any(out_dir.iterdir()):
+            out_dir.rmdir()
+        raise

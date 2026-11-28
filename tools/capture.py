@@ -6,13 +6,13 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sys
 
-HOME = Path.home()
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sr3save.locations import SAVE_FOLDERS  # noqa: E402
+
 # Local defaults for this machine; override with --source.
-SOURCES = {
-    "srtt": HOME / "Faugus/saints-row-the-third/drive_c/users/steamuser/AppData/Local/Saints Row The Third",
-    "srttr": HOME / ".local/share/Steam/userdata/<steam-id>/978300/remote",
-}
+SOURCES = SAVE_FOLDERS
 STORE = Path(__file__).resolve().parents[1] / "examples" / "captures"
 
 
