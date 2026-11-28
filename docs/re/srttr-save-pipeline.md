@@ -14,7 +14,8 @@ Steam Remote Storage is reached through `SteamInternal_ContextInit(&PTR_FUN_1411
 | Slot integrity | `0x1402a9ec0` | `crc(buf + 4, 0x1a9fc, 0)` → `buf[0]` |
 | Queued write | `0x1402aa940` ("gamesave_platform_write_begin") → `0x1402ab410` | Writes `0x1a8e8` (108,776) bytes, then updates the directory. |
 | Directory writer | `0x1402aaf70` | 40 entries × 25 bytes, count at offset 4, `crc(entries, 1000, 0)` at offset 0, written as `0x3f0` (1,008) bytes |
-| Directory reader | `0x1402aab90` | References `savedir.sr3d_pc`. To be read in Task 8. |
+| Directory reader | `0x1402aab90` | References `savedir.sr3d_pc`. |
+| Directory entry | `0x1402a3920` from the summary built by `0x1402a87a0` | The same fields as SRTT. See [companions.md](companions.md). |
 | Directory reset | `0x1402a9f50` | Clears 40 entries and recomputes the CRC. |
 | CRC primitive | `0x14083cb80` | Same as SRTT `0xda2970`. See [integrity.md](integrity.md). |
 | Profile | `0x1402dfdf0`, `0x1402dff70` ("save_profile", "DEF_PROFILE") | To be read in Task 8. |

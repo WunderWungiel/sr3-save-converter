@@ -17,6 +17,7 @@ The GOG build reads and writes saves through the Steam Remote Storage interface 
 | Directory writer | `0xb95360` | Builds 24 entries × `0x19` (25) bytes at file offset 8 (600 bytes), sets the used-entry count at offset 4, stores `crc(entries, 600, seed 0)` at offset 0, and writes `savedir.sr3d_pc` with length **`0x260` (608)**. |
 | Directory reader | `0xb952b0` | Reads 608 bytes. Fails on a short read, a CRC mismatch (code 4) or a count mismatch (code 5). |
 | Directory reset | `0xb95250` | Clears all entries and recomputes the CRC. |
+| Directory entry | `0xb942f0` from the summary built by `0xb98bb0` | 24-byte bit stream per used slot. Fields in [companions.md](companions.md). |
 | CRC primitive | `0xda2970` | Table-driven reflected CRC-32 with a caller-supplied seed and no final inversion. With table `0x4729010` (polynomial `0xEDB88320`) and seed 0 this is `zlib.crc32(data, 0xFFFFFFFF) ^ 0xFFFFFFFF`. Details are in [integrity.md](integrity.md). |
 | Profile writer | `0x704d30` → `0x7048d0` ("save_profile") → task `0x704890` | `0x704cc0` copies the in-memory profile struct (`0x4248` = 16,968 bytes) and fixes up embedded pointers. The result is written as `"sr3%s"` with `"DEF_PROFILE"`, i.e. `sr3DEF_PROFILE`, length `0x4248`. **No integrity word is computed.** |
 | Profile reader | `0x7052b0` (references `"DEF_PROFILE"`) | Not yet read in detail. |
