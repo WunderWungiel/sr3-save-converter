@@ -260,8 +260,8 @@
    "writer": "0x1402a4b10",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
-   "notes": "Count u32 at 0x4f6c, then up to 0x800 8-byte owned-item records from 0x4f70 (0x822c30 / 0x822cd0). Purchased item recorded at 0x51d0 (evidence)."
+   "status": "decoded",
+   "notes": "Count u32 at 0x4f6c, then up to 0x800 8-byte owned-item records from 0x4f70 (0x1403ce060 flag 0). Same as SRTT."
   },
   {
    "name": "outfit",
@@ -270,8 +270,8 @@
    "writer": "0x1402a4b10",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
-   "notes": "Current outfit via 0x1403d06c0; count byte at 0x90c0 (SRTT 0x9098). 0x2c bytes larger than SRTT."
+   "status": "decoded",
+   "notes": "u32 ID list, capacity 84 (0x1403d06c0), u8 count at 0x90c0 (SRTT 0x9098), 7 pad bytes. 0x2c bytes larger than SRTT."
   },
   {
    "name": "saved_outfits",
@@ -280,8 +280,8 @@
    "writer": "0x1402a4b10",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
-   "notes": "Saved outfits via 0x1403d04b0; count u32 at 0xb5c8 (SRTT 0xb31c). 0x280 bytes larger than SRTT."
+   "status": "decoded",
+   "notes": "32 saved outfits of 0x128 bytes (0x1403d04b0), u32 count at 0xb5c8 (SRTT 0xb31c). Record format in docs/re/layout-crosswalk.md."
   },
   {
    "name": "h18_b95d60",
@@ -310,8 +310,8 @@
    "writer": "0x1402a52c0",
    "handler": 5,
    "version": 1,
-   "status": "opaque",
-   "notes": "Count u32 at 0xba0c, 0x98 (152) 0x70-byte records from 0xba10 (0x1402a9d70), plus a field at 0xfc90 (the routine's first argument) that SRTT lacks: 8 bytes to 0xfc98 versus SRTT's 4 at 0xf9e4. Record byte +0x49 colour and +0x6c finish match SRTT (evidence)."
+   "status": "decoded",
+   "notes": "Count u32 at 0xba0c, 0x98 (152) 0x70-byte records from 0xba10 (0x1402a9d70), the same record format as SRTT. u32 counter at 0xfc90 (SRTT 0xf9e4), then 4 zero pad bytes. Record +0x49 colour and +0x6c finish match SRTT (evidence)."
   },
   {
    "name": "h23_b95eb0",
@@ -410,7 +410,7 @@
    "writer": "0x1402a7790",
    "handler": 28,
    "version": 92,
-   "status": "opaque",
+   "status": "decoded",
    "notes": "u32 9 written by h29 at 0x12038; u32 at 0x1203c not in SRTT; count u32 at 0x12040 and up to 0x800 8-byte records from 0x12044 (0x1403ce060 flag 1). The 2026-11-28 SRTTR purchase was added here (count 56 -> 57, record at 0x12204)."
   },
   {
@@ -421,7 +421,7 @@
    "handler": 28,
    "version": 92,
    "status": "opaque",
-   "notes": "0x578-byte block at 0x16044 and three 0x2c buffers at 0x165bc/0x165e8/0x16614; 8-byte records at 0x16948 with count 0x169c8 (not in SRTT h28); second outfit count 0x169cc data 0x169d0; second saved-outfit set count 0x16b20 data 0x16b28; field pair 0x19028/0x1902c."
+   "notes": "0x578-byte block at 0x16044 and three 0x2c buffers at 0x165bc/0x165e8/0x16614; 0x308 block at 0x16640; 16 x 8-byte status records at 0x16948 with count 0x169c8 (SRTT 0xb96ab0 writes the same at 0x16694/0x16714); flag-1 outfit IDs count 0x169cc data 0x169d0; flag-1 saved outfits count 0x16b20 data 0x16b28; 7-pair table count 0x19028 data 0x1902c. Everything except the outfit lists is SRTT shifted by 0x2b4."
   },
   {
    "name": "dlc_packs",
@@ -450,8 +450,8 @@
    "writer": "0x1402a7790",
    "handler": 28,
    "version": 92,
-   "status": "opaque",
-   "notes": "Count u32 at 0x191d8, up to 0x14 (20) 0x70-byte garage records from 0x191dc (0xb95870 with flag 1, the same routine as garage); field at 0x19aa0."
+   "status": "decoded",
+   "notes": "Count u32 at 0x19740, up to 0x14 (20) 0x70-byte garage records from 0x19744 (0x1402a9d70 flag 1); u32 pad at 0x1a004; 0x28-byte field at 0x1a008 (0x1403b08b0)."
   },
   {
    "name": "h29_b96190",

@@ -260,7 +260,7 @@
    "writer": "0xb98120",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
+   "status": "decoded",
    "notes": "Count u32 at 0x4f6c, then up to 0x800 8-byte owned-item records from 0x4f70 (0x822c30 / 0x822cd0). Purchased item recorded at 0x51d0 (evidence)."
   },
   {
@@ -270,8 +270,8 @@
    "writer": "0xb98120",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
-   "notes": "Current outfit via 0x821bc0 / 0x821c50; count byte at 0x9098."
+   "status": "decoded",
+   "notes": "u32 ID list, capacity 74 (0x821bc0 / 0x821c50), u8 count at 0x9098, 3 pad bytes. Flag-0 (base-table) half; see docs/re/layout-crosswalk.md."
   },
   {
    "name": "saved_outfits",
@@ -280,8 +280,8 @@
    "writer": "0xb98120",
    "handler": 1,
    "version": 45,
-   "status": "opaque",
-   "notes": "Saved outfits via 0x823110 / 0x8232a0; count u32 at 0xb31c."
+   "status": "decoded",
+   "notes": "32 saved outfits of 0x114 bytes (0x823110 / 0x8232a0), u32 count at 0xb31c. Record format in docs/re/layout-crosswalk.md."
   },
   {
    "name": "h18_b95d60",
@@ -310,7 +310,7 @@
    "writer": "0xb95960",
    "handler": 5,
    "version": 1,
-   "status": "opaque",
+   "status": "decoded",
    "notes": "Count u32 at 0xb760, then 0x98 (152) records of 0x70 bytes from 0xb764 (0xb95870); h05 also writes 0xf9e4. Respray record at 0xca0d."
   },
   {
@@ -410,7 +410,7 @@
    "writer": "0xb98770",
    "handler": 28,
    "version": 92,
-   "status": "opaque",
+   "status": "decoded",
    "notes": "u32 9 written by h29 at 0x11d88; count u32 at 0x11d8c and up to 0x800 8-byte records from 0x11d90 (0x822c30 with flag 1, the same routine as wardrobe)."
   },
   {
@@ -450,7 +450,7 @@
    "writer": "0xb98770",
    "handler": 28,
    "version": 92,
-   "status": "opaque",
+   "status": "decoded",
    "notes": "Count u32 at 0x191d8, up to 0x14 (20) 0x70-byte garage records from 0x191dc (0xb95870 with flag 1, the same routine as garage); field at 0x19aa0."
   },
   {
