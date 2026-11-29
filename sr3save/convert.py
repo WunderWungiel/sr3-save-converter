@@ -338,6 +338,32 @@ def _unlockables(ctx):
                            f"unlockable {h:#010x} (flags {flags}) has no SRTT unlockable")
 
 
+@functools.lru_cache(maxsize=None)
+def activity_orders() -> Dict[str, List[int]]:
+    """Each edition's base activity registration order (docs/re/activities.md)."""
+    return json.loads((layout.LAYOUTS / "activities.json").read_text())
+
+
+def _mission_flags(ctx, out):
+    """``mission_flags`` bit i marks the i-th registered base activity as discovered on the map
+    (SRTT writer 0xb98f60, loader 0xb96db0). The editions register the same 60 activities in
+    different orders, so each bit moves to the SRTT index of the same activity name."""
+    orders = activity_orders()
+    srtt_index = {h: i for i, h in enumerate(orders["srtt"])}
+    raw = ctx.src.sections["mission_flags"]
+    bits = bytearray(len(raw))
+    for i in range(8 * len(raw)):
+        if not raw[i >> 3] >> (i & 7) & 1:
+            continue
+        if i >= len(orders["srttr"]):
+            ctx.report("mission_flags", ctx.src_layout.section("mission_flags").offset + (i >> 3),
+                       "unresolved_section", f"discovered bit {i} has no known activity")
+            continue
+        j = srtt_index[orders["srttr"][i]]
+        bits[j >> 3] |= 1 << (j & 7)
+    out["mission_flags"] = bytes(bits)
+
+
 def _header_section(ctx, raw):
     header = bytearray(raw)
     struct.pack_into("<III", header, 0x08, SRTT_VERSION, 1, SRTT_BUILD)
@@ -371,7 +397,7 @@ def _scan_srttr_only(ctx, name, raw):
 
 
 RECORD_SECTIONS = {"wardrobe", "wardrobe_alt", "outfit", "saved_outfits", "garage", "garage_alt",
-                   "h28_state", "h29_b96190"}
+                   "h28_state", "h29_b96190", "mission_flags"}
 
 
 def convert_slot(src: bytes, allow_partial: bool = False) -> ConversionResult:
@@ -402,6 +428,7 @@ def convert_slot(src: bytes, allow_partial: bool = False) -> ConversionResult:
             out[entry.srtt] = bytes(size)
     try:
         _unlockables(ctx)
+        _mission_flags(ctx, out)
         _owned_items(ctx, out)
         h28 = ctx.decode("h28_state")
         dlc_ids, dlc_saved = _outfits(ctx, out, h28)

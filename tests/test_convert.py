@@ -1,14 +1,18 @@
+import re
 import struct
 import unittest
 from pathlib import Path
 
 from sr3save import integrity, layout, parse_slot, serialize_slot, vehcust
-from sr3save.convert import UNLOCKABLE_CAPACITY, content_ids, convert_slot, unlockable_entries
+from sr3save.convert import (UNLOCKABLE_CAPACITY, activity_orders, content_ids, convert_slot,
+                             unlockable_entries)
 from sr3save.records import CODECS
 from tests.fixtures import EXAMPLES, native_files
 
 CASH = 0x4A70
 HOLDING = EXAMPLES / "local-backup" / "srttr-real-holding-2026-11-28"
+# Captures 12 onwards hold converter output (docs/evidence/2026-11-29-qualification.md).
+CONVERTED_CAPTURE = re.compile(r"captures/srtt/(1[2-9]|[2-9][0-9])-")
 
 
 def owned(slot, edition):
@@ -161,6 +165,35 @@ class ConvertTest(unittest.TestCase):
                 checked += 1
         if not checked:
             raise unittest.SkipTest("no native slot from these installs")
+
+    def test_activity_order_matches_native_records(self):
+        """Every native slot keeps its activity progress records in its edition's registration
+        order (docs/re/activities.md). Converter output keeps SRTTR's record order, so captures
+        of converted sets are left out."""
+        orders = activity_orders()
+        self.assertEqual(sorted(orders["srtt"]), sorted(orders["srttr"]))
+        self.assertEqual(len(orders["srtt"]), 60)
+        for edition in ("srtt", "srttr"):
+            for label, data in native_files("slot", edition):
+                if CONVERTED_CAPTURE.search(label):
+                    continue
+                with self.subTest(label=label):
+                    raw = parse_slot(data).sections["mission_state"]
+                    count = struct.unpack_from("<I", raw, 0x304)[0]
+                    self.assertEqual([struct.unpack_from("<I", raw, 4 + 12 * i)[0] for i in range(count)],
+                                     orders[edition])
+
+    def test_discovered_activities_follow_names(self):
+        orders = activity_orders()
+
+        def discovered(data, edition):
+            raw = parse_slot(data).sections["mission_flags"]
+            return {orders[edition][i] for i in range(60) if raw[i >> 3] >> (i & 7) & 1}
+        for label, data in native_files("slot", "srttr"):
+            with self.subTest(label=label):
+                result = convert_slot(data, allow_partial=True)
+                self.assertEqual(discovered(result.data, "srtt"), discovered(data, "srttr"))
+                self.assertEqual(parse_slot(result.data).sections["mission_flags"][-1] & 0xF0, 0)
 
     def test_rejects_srtt_source(self):
         label, data = native_files("slot", "srtt")[0]

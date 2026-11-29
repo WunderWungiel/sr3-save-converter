@@ -71,7 +71,7 @@
    "handler": 6,
    "version": 1,
    "status": "opaque",
-   "notes": "Bit array indexed by mission id >> 3 (h06 save and load)."
+   "notes": "Discovered bits of the base activities, indexed by registration order, which differs between editions (docs/re/activities.md)."
   },
   {
    "name": "h15_b959e0",
@@ -441,7 +441,7 @@
    "handler": 28,
    "version": 92,
    "status": "opaque",
-   "notes": "Count u32 at 0x18fd0, 0x200-byte array from 0x18fd8."
+   "notes": "Count u32 at 0x18fd0 (DLC mission records), then from 0x18fd8 up to 64 handle pairs of discovered DLC activity triggers (docs/re/activities.md)."
   },
   {
    "name": "garage_alt",

@@ -38,8 +38,8 @@ This is Task 11 of the [RE-driven plan](../superpowers/plans/2026-11-28-re-drive
 | `h28_state` | 304 | The DLC half of the same unlockables table (list `0x15d90`, bitsets `0x16308`…) | Recomputed by the game |
 | `wardrobe_alt` | 72 | 9 new flag-1 owned items: `cm_valve_demo`, `engineer`, `heavy`, `medic`, `pyro`, `scout`, `sniper`, `soldier`, `spy` (`dlc3`). These are the TF2 masks from the popup. | Granted by SRTT |
 | header | 23 | CRC, save time, play counters (baseline doc). The package bitset at `0xa4` goes `9fff0720` → `ffff0730`, because SRTT sets the bits for the packages it has installed (the converter masks this field). | Volatile + recomputed |
-| `mission_flags` | 3 | A per-index bitset over world objects of list 0, flag `+0x7b & 1`, written from live state (`b98f60`). Bits 0 and 47 set, bit 37 cleared. | Live world state (see outstanding) |
-| `h28_flags` | 57 | Keys of list-1 (DLC) world objects with the same flag, written from live state. A permutation, except key `(0x0833758e, 0x03231001)`, which the converted slot had and SRTT no longer writes. | Live world state (see outstanding) |
+| `mission_flags` | 3 | Activity discovered bits by registration order (`b98f60`). Bits 0 and 47 set, bit 37 cleared. This is SRTT correcting a copy made in SRTTR's order, since fixed in the converter ([activities.md](../re/activities.md)). | Converter bug, fixed |
+| `h28_flags` | 57 | Handles of discovered DLC activity triggers. A permutation, except key `(0x0833758e, 0x03231001)`, an always-set SRTTR key that SRTT has no object for ([activities.md](../re/activities.md)). | Reorder + SRTTR-only key |
 | `timers`, `player_floats`, `player_stats_tail`, `h13_tail`, `h04_b96a00` (`0x43c8`) | 16, 3, 2, 1, 1 | The same fields that change in a native load and save (baseline doc and capture `02 → 03`) | Volatile |
 | `cash_and_stats` | 7 | Cash $422,199 → $450,949 (income during the session), plus counters at `0x4a9c`–`0x4abc` | Session |
 
@@ -70,7 +70,7 @@ The converter didn't grant any original-only bonuses. Everything SRTT added came
 | Domain | Status |
 |---|---|
 | Story, missions, choices, DLC campaigns | **Verified:** mission records carry over exactly (SRTT re-sorts them), and the phone missions match. **Outstanding:** resume before a branch and take each path; a partially completed DLC campaign (the source has all three complete). |
-| Activities, diversions, collectibles, takeover | **Outstanding:** no partial counter was exercised. The `mission_flags` and `h28_flags` world-object flags are per-index bitsets, and their index order has not been proved identical between editions. |
+| Activities, diversions, collectibles, takeover | **Resolved 2026-11-29:** `mission_flags` holds activity discovered bits in registration order, which differs between editions. The converter now remaps them by activity name ([activities.md](../re/activities.md)). `h28_flags` is keyed by handle. **Outstanding:** no partial counter was exercised in game. |
 | Player, appearance, wardrobe, outfits | **Verified:** the wardrobe matches. **Outstanding:** switch between saved outfits after reload, and compare slider values. |
 | Cash, respect, upgrades, properties | **Verified:** cash is exact, and the directory matches. **Outstanding:** a locked upgrade stays locked; property income collection. |
 | Weapons, homies | **Verified:** the weapon cache and the phone book (plus `Zombie horde`, which is game behaviour). **Outstanding:** fire a partially upgraded weapon. |
@@ -85,6 +85,6 @@ The converted campaign loads, plays, saves into a new slot, and reloads after a 
 **Still open:**
 1. A second save cycle, and a native-control comparison of timers.
 2. The matrix rows marked outstanding.
-3. The `h28_flags` key `(0x0833758e, 0x03231001)` that SRTT no longer writes, and the index order of the `mission_flags` bitset.
+3. ~~The `h28_flags` key `(0x0833758e, 0x03231001)` that SRTT no longer writes, and the index order of the `mission_flags` bitset.~~ Resolved 2026-11-29 ([activities.md](../re/activities.md)). The order differs between editions, and the converter now remaps the bits. The key is an always-set SRTTR flag that SRTT has no object for, so nothing is lost.
 4. ~~Diagnostics for the dropped SRTTR-only unlockables.~~ Done 2026-11-29.
 5. The unexplained `sr3save_05` (capture 25): a slot file with no directory entry, written after the relaunch.
