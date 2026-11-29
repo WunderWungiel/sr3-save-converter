@@ -273,6 +273,8 @@ Partly done on 2026-11-28/29. The converted slots load. Wardrobe and weapon cach
 
 ### Task 12: Restore the owner's SRTTR campaign
 
-- [ ] **Step 1:** With both games closed, delete the test files in `~/.local/share/Steam/userdata/<steam-id>/978300/remote/`, then copy in the files from `examples/local-backup/srttr-real-holding-2026-11-28/`.
-- [ ] **Step 2:** Check: the SHA-256 of every restored file matches `srttr/01-installed` in `docs/evidence/2026-11-28-save-baseline.md`.
-- [ ] **Step 3:** Tell the owner they may turn Steam Cloud back on. Update `HANDOFF.md` and the `local-game-installs` memory. Commit `Restore SRTTR campaign and update handoff`.
+- [x] **Step 1:** With both games closed, delete the test files in `~/.local/share/Steam/userdata/<steam-id>/978300/remote/`, then copy in the files from `examples/local-backup/srttr-real-holding-2026-11-28/`.
+- [x] **Step 2:** Check: the SHA-256 of every restored file matches `srttr/01-installed` in `docs/evidence/2026-11-28-save-baseline.md`.
+- [x] **Step 3:** Tell the owner they may turn Steam Cloud back on. Update `HANDOFF.md` and the `local-game-installs` memory. Commit `Restore SRTTR campaign and update handoff`.
+
+**Result (2026-11-29):** `remote/` was captured as `srttr/11-before-restore`, then replaced with the holding files. All six files are byte-identical to the holding folder, and their SHA-256 values match `srttr/01-installed`.
