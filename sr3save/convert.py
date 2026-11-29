@@ -416,7 +416,7 @@ def _inputs(src_dir: Path):
 
 def _check_output(out_dir: Path, src_dir: Path):
     target = out_dir.resolve()
-    for folder in (*locations.SAVE_FOLDERS.values(), src_dir):
+    for folder in (*locations.LIVE_FOLDERS, src_dir):
         live = folder.resolve()
         if target == live or live in target.parents:
             raise Refused(f"{out_dir} is inside {folder}, a save folder; convert into a new, empty folder")

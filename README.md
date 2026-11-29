@@ -6,7 +6,7 @@ The save formats were worked out by reverse engineering both games' executables.
 
 ## Status
 
-The converter is experimental, and so far it has been tested on one real campaign. Converted saves load in SRTT (GOG build, changelist 985785, `dlc1`–`dlc3`). The wardrobe, weapons, homies, garage (including DLC vehicles) and phone missions came through. Saving to a new slot, quitting, relaunching and loading also works. See `HANDOFF.md` for what is still open.
+The converter is experimental, and so far it has been tested on one real campaign. Converted saves load in SRTT (GOG build, changelist 985785, `dlc1`–`dlc3`). The wardrobe, weapons, homies, garage (including DLC vehicles) and phone missions came through. Saving to a new slot, quitting, relaunching and loading also works. The "Still open" list in [`docs/evidence/2026-11-29-qualification.md`](docs/evidence/2026-11-29-qualification.md) has what is still open.
 
 Content that exists only in Remastered (for example, one hat and one exhaust part) can't be carried over. The converter reports each such item by name and stops, unless you pass `--allow-partial`.
 
@@ -48,3 +48,9 @@ Tests that need the local save corpus under `examples/` (git-ignored) are skippe
 - `sr3save/`: format codecs (slot, records, directory, profile, vehicle customisation), the content-ID crosswalk and the converter.
 - `tools/`: CLI (`sr3.py`), capture and diff helpers for in-game sessions, and the Ghidra scripts.
 - `docs/`: reverse-engineering notes, evidence and plans.
+
+## License and disclaimer
+
+MIT, see [`LICENSE`](LICENSE).
+
+This is an unofficial fan project. It is not affiliated with or endorsed by Volition, Deep Silver, Koch Media/Plaion or Sperasoft. Saints Row is a trademark of its owners. No game files are included. You need your own copies of the games. Back up your saves before you use the converter.
