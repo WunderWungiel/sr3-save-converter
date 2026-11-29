@@ -252,7 +252,9 @@ Record fields learned on the way: `+0x0e` u16 is the base variant index, and `+0
 - [x] **Step 2: Write failing tests.** `test_blob_roundtrip_all_fixtures`: decode/encode is exact for every garage blob in every fixture and capture slot of both editions. `test_criminal_translation`: the owner's three SRTTR CRIMINAL blobs translate to blobs that decode under SRTT's table, with every component name in `truck_4dr_pickup07_cust.xtbl` (SRTT). `test_solar_translation`: the same for SOLAR, explaining the bits that differ from the native blob. `test_garage_never_copies_raw`: for each converted vehicle, the output blob equals `encode("srtt", …)` of the translated fields.
 - [x] **Step 3:** Run `python3 -B -m unittest tests.test_vehcust tests.test_convert -v`. Expected: FAIL.
 - [x] **Step 4:** Implement. Run the full suite. Expected: all PASS. Decode every converted blob of the holding set with the SRTT tables, and every index must be in range.
-- [ ] **Step 5:** Commit `Add vehicle customisation codec and translate garage blobs`. Then resume Task 11 from the garage check with one owner session that scrolls through the whole garage and retrieves one CRIMINAL and one SOLAR.
+- [x] **Step 5:** Commit `Add vehicle customisation codec and translate garage blobs`. Then resume Task 11 from the garage check with one owner session that scrolls through the whole garage and retrieves one CRIMINAL and one SOLAR.
+
+**Result (2026-11-29, Step 5):** commit `84e1680`. A fresh convert of the holding set was installed in the GOG folder (capture `srtt/22-converted-vehcust-installed`, with `21` holding the previous test set 20). In SRTT the owner scrolled through the whole garage and retrieved a CRIMINAL and the dlc1 SOLAR (`car_4dr_compact01_yrn`). Nothing crashed, and both came out as the right variants (Morningstar, Genki). The owner didn't save, and capture `23-after-garage-test` matches `22` byte for byte.
 
 ### Task 11: In-game qualification in SRTT (owner session)
 
