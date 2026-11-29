@@ -78,6 +78,13 @@ The converter didn't grant any original-only bonuses. Everything SRTT added came
 | Statistics, play time, cheats, settings | **Verified:** play time and level in the directory, and the profile loads. **Outstanding:** active cheats; whether the controls work and rebinding persists, with bindings stored at count 0. |
 | DLC items, edition-specific records | **Verified:** the crosswalk drops only `hat_m_dallas`, the SOLAR exhaust and (through the game) `DLC_dallas`, and SRTT's own grants are explained. Since 2026-11-29 the converter reports set SRTTR-only unlockables (`DLC_dallas`, `Clothing_STAG`/`NG`/`Police`) as `srttr_only` diagnostics ([layout-crosswalk.md](../re/layout-crosswalk.md#content-ids)). |
 
+## Re-check after the activity fix (2026-11-29, session 10)
+
+The fresh converter output at commit `c73ae20` was installed (capture `27`). The owner then loaded `sr3save_00`, and SRTT autosaved it (capture `28`).
+
+- **Activity discovery:** SRTT wrote `mission_flags` back unchanged, matching a completed native SRTT save. Before the fix it set bits 0 and 47 and cleared bit 37. The owner reports that the activities look right.
+- **Buildings:** the owner saw about three buildings shown as unvisited. Shop discovery is in `h19_b98670`: up to 72 world-object handles at `0x10db0`, with a discovered bitset at `0x10da5` and a second bitset at `0x10d9c`. The loader is `0xb99ae0`, which calls `0x9ff540` to set store flag `+0x92 |= 0x40`. Because it's keyed by handle, it's edition-safe. Both editions use the same 64 handles. The converted slot equals the source, and SRTT re-saved the same 29 undiscovered handles. Those buildings were never visited in the SRTTR campaign either: 15 completed SRTTR saves in the corpus also have 29 undiscovered handles. No converter change is needed.
+
 ## Verdict
 
 The converted campaign loads, plays, saves into a new slot, and reloads after a full relaunch in SRTT. Every byte SRTT changed when re-saving it is explained as reordering, volatile data, live world state, the session's own actions, or SRTT's own grants. No converted value was lost, except the reported Remastered-only content and the one DLC world-object key below.
