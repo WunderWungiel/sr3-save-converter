@@ -264,10 +264,12 @@ Partly done on 2026-11-28/29. The converted slots load. Wardrobe and weapon cach
 - Create: `docs/evidence/2026-MM-DD-qualification.md`
 - Modify: `docs/superpowers/plans/2026-11-20-srttr-to-srtt.md` (tick steps 2–8 as satisfied, or list what's outstanding)
 
-- [ ] **Step 1:** Back up the GOG save folder with `python3 tools/capture.py srtt pre-qualification`. Then convert the owner's holding set into a scratch folder and copy it into the GOG save folder.
-- [ ] **Step 2:** Owner session, one request at a time: load each converted slot, and report the load menu text, cash, the mission shown and any error. Then for the latest slot: check the wardrobe, retrieve one garage vehicle, check phone missions, save to a new slot, quit fully, relaunch and load that new save.
-- [ ] **Step 3:** Capture after the native save, and run `tools/sr3.py inspect` and `tools/savediff.py` between the converted slot and the game-rewritten one. Every changed section must be explained as volatile (the baseline doc) or caused by the session's actions.
-- [ ] **Step 4:** Write the qualification doc with the spec's state coverage matrix rows marked verified, not applicable, or outstanding with the exact field. Commit `Record SRTT in-game qualification of converted saves`.
+- [x] **Step 1:** Back up the GOG save folder with `python3 tools/capture.py srtt pre-qualification`. Then convert the owner's holding set into a scratch folder and copy it into the GOG save folder.
+- [x] **Step 2:** Owner session, one request at a time: load each converted slot, and report the load menu text, cash, the mission shown and any error. Then for the latest slot: check the wardrobe, retrieve one garage vehicle, check phone missions, save to a new slot, quit fully, relaunch and load that new save.
+- [x] **Step 3:** Capture after the native save, and run `tools/sr3.py inspect` and `tools/savediff.py` between the converted slot and the game-rewritten one. Every changed section must be explained as volatile (the baseline doc) or caused by the session's actions.
+- [x] **Step 4:** Write the qualification doc with the spec's state coverage matrix rows marked verified, not applicable, or outstanding with the exact field. Commit `Record SRTT in-game qualification of converted saves`.
+
+**Result (2026-11-29):** [`docs/evidence/2026-11-29-qualification.md`](../../evidence/2026-11-29-qualification.md). Load, garage, phone missions, saving to a new slot and reloading after a relaunch all pass. Every byte SRTT changed on re-save is explained. Outstanding items are listed at the end of that doc.
 
 ### Task 12: Restore the owner's SRTTR campaign
 

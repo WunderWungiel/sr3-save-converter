@@ -33,6 +33,14 @@ From 2026-11-28, the remaining work follows the [RE-driven implementation plan](
 - [ ] **7. Deliver a staged CLI.** Proposed commands are inspect for format and companions, compare for decoded state, and convert for a new output folder. Accept one slot or a discovered save set. Require explicit selection for ambiguous sets. Report per-domain coverage, missing companions, required DLC and unmappable values. Validate every staged file and reference before publishing the output together. Test interrupted writes, duplicate slot numbers, occupied destinations, truncated files, unknown versions and retries with unchanged inputs.
 - [ ] **8. Qualify the release in the original game.** Run the matrix below on both standalone and whole-set imports. Check the load menu, play, save to another slot, quit fully, relaunch and compare the game-written save against expected state. Include a second save cycle to catch deferred resets. Compare against a native control for timers and derived values. Keep an evidence record per supported build and DLC configuration. A partial experimental result must identify the particular outstanding fields.
 
+**Status 2026-11-29** (see the [qualification record](../../evidence/2026-11-29-qualification.md)): gates 3–7 are met for whole-set conversion of the owner's campaign. The direct load was refused and full translation was needed. Both layouts are mapped by RE. The slot writer, directory and profile, and the `inspect`/`convert` CLI are done. Gate 8 has passed its first cycle: load, play, save to another slot, full quit, relaunch, and a game-written save compared against the converter output.
+
+Still open:
+- Gate 2's remaining controlled cases (superseded by RE, except the gameplay cases below).
+- Gate 6: single-slot import into an existing set, and rename or delete behaviour.
+- Gate 7: no `compare` command; interrupted-write and retry tests.
+- Gate 8: a second save cycle, a native-control timer comparison, a standalone-slot import, and the matrix rows marked outstanding in the record.
+
 ## State coverage matrix
 
 | Domain to inventory | Discriminating test |
