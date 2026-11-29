@@ -37,8 +37,8 @@ From 2026-11-28, the remaining work follows the [RE-driven implementation plan](
 
 Still open:
 - Gate 2's remaining controlled cases (superseded by RE, except the gameplay cases below).
-- Gate 6: single-slot import into an existing set, and rename or delete behaviour.
-- Gate 7: no `compare` command; interrupted-write and retry tests.
+- Gate 6: rename and delete behaviour in game. Single-slot import into a copy of an existing set was added on 2026-11-29 (`sr3.py import`). It keeps the other slots, their directory entries and the destination profile, and it reports a shared-profile conflict.
+- Gate 7: done 2026-11-29. `sr3.py compare` was added, plus tests for an interrupted publish, retry determinism, and truncated, unknown-version and wrong-edition inputs, which are now refused by name.
 - Gate 8: a second save cycle, a native-control timer comparison, a standalone-slot import, and the matrix rows marked outstanding in the record.
 
 ## State coverage matrix

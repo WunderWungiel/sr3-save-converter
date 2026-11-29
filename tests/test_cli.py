@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest import mock
 
 from sr3save import convert, integrity, parse_slot
-from sr3save.convert import convert_set
+from sr3save.compare import compare
+from sr3save.convert import Refused, convert_set, convert_slot, import_slot
 from sr3save.directory import parse_directory, serialize_directory
 from sr3save.profile import parse_profile
 from tests.fixtures import EXAMPLES
@@ -152,6 +153,159 @@ class ConvertSetTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 convert_set(src, out, allow_partial=True)
         self.assertEqual(snapshot(out) if out.exists() else {}, {})
+
+
+class InputValidationTest(unittest.TestCase):
+    def test_refuses_unreadable_slots(self):
+        """A truncated slot, an unknown version and an SRTT slot as source are refused by name,
+        before anything is written."""
+        cases = {"truncated": lambda d: d[:-1], "unknown version": lambda d: d[:8] + struct.pack("<I", 77) + d[12:],
+                 "srtt slot": None}
+        for label, damage in cases.items():
+            with self.subTest(case=label):
+                tmp, src = holding_copy(self)
+                path = src / "sr3save_01.sr3s_pc"
+                if damage is None:
+                    convert_set(src, tmp / "srtt", slots=[1], allow_partial=True)
+                    shutil.copy(tmp / "srtt" / "sr3save_01.sr3s_pc", path)
+                else:
+                    path.write_bytes(damage(path.read_bytes()))
+                with self.assertRaisesRegex(Refused, "sr3save_01"):
+                    convert_set(src, tmp / "out", allow_partial=True)
+                self.assertFalse((tmp / "out").exists())
+                result = cli("convert", src, tmp / "out2", "--allow-partial")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("refused: sr3save_01", result.stderr)
+
+    def test_refuses_truncated_directory(self):
+        tmp, src = holding_copy(self)
+        path = src / "savedir.sr3d_pc"
+        path.write_bytes(path.read_bytes()[:100])
+        with self.assertRaisesRegex(Refused, "savedir"):
+            convert_set(src, tmp / "out", allow_partial=True)
+
+    def test_interrupted_publish_then_retry(self):
+        """A failure while finished files are moved into place leaves nothing behind, and a
+        retry with the same inputs writes the same bytes as an uninterrupted run."""
+        tmp, src = holding_copy(self)
+        convert_set(src, tmp / "clean", allow_partial=True)
+        out = tmp / "out"
+        real, calls = Path.replace, []
+
+        def flaky(self_, target):
+            calls.append(target)
+            if len(calls) == 3:
+                raise OSError("disk full")
+            return real(self_, target)
+
+        with mock.patch.object(Path, "replace", flaky):
+            with self.assertRaises(OSError):
+                convert_set(src, out, allow_partial=True)
+        self.assertFalse(out.exists())
+        convert_set(src, out, allow_partial=True)
+        self.assertEqual(snapshot(out), snapshot(tmp / "clean"))
+
+
+class ImportTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp, self.src = holding_copy(self)
+        self.dest = self.tmp / "dest"
+        convert_set(self.src, self.dest, slots=[0, 1], allow_partial=True)
+        self.before = snapshot(self.dest)
+
+    def test_import_keeps_the_rest_of_the_set(self):
+        out = self.tmp / "out"
+        diagnostics = import_slot(self.src, self.dest, out, slot=2, as_slot=7, allow_partial=True)
+        self.assertEqual(snapshot(self.dest), self.before)
+        result = snapshot(out)
+        self.assertEqual(sorted(p.name for p in result),
+                         ["savedir.sr3d_pc", "sr3def_profile", "sr3save_00.sr3s_pc", "sr3save_01.sr3s_pc",
+                          "sr3save_07.sr3s_pc"])
+        for name in ("sr3save_00.sr3s_pc", "sr3save_01.sr3s_pc", "sr3def_profile"):
+            self.assertEqual(result[Path(name)], self.before[Path(name)], name)
+        expected = convert_slot((self.src / "sr3save_02.sr3s_pc").read_bytes(), allow_partial=True).data
+        self.assertEqual(result[Path("sr3save_07.sr3s_pc")], expected)
+        old = parse_directory(self.before[Path("savedir.sr3d_pc")], "srtt")
+        new = parse_directory(result[Path("savedir.sr3d_pc")], "srtt")
+        self.assertTrue(new.crc_ok)
+        self.assertEqual([e for e in new.entries if e.slot != 7], [e for e in old.entries if e.slot != 7])
+        source = parse_directory((self.src / "savedir.sr3d_pc").read_bytes(), "srttr").entries[2]
+        self.assertTrue(new.entries[7].used)
+        self.assertEqual((new.entries[7].missions_completed, new.entries[7].cash_dollars),
+                         (source.missions_completed, source.cash_dollars))
+        # The holding set's profile differs from the destination's, which came from the same
+        # profile through convert_profile: tracked stats match, so no shared-profile report.
+        self.assertEqual(sorted({d.kind for d in diagnostics}), ["srttr_only", "unmapped_id"])
+
+    def test_target_taken(self):
+        with self.assertRaisesRegex(Refused, "already has slot 01"):
+            import_slot(self.src, self.dest, self.tmp / "out", slot=2, as_slot=1, allow_partial=True)
+        import_slot(self.src, self.dest, self.tmp / "out", slot=2, as_slot=1, replace=True, allow_partial=True)
+        self.assertEqual(snapshot(self.dest), self.before)
+        self.assertNotEqual(snapshot(self.tmp / "out")[Path("sr3save_01.sr3s_pc")],
+                            self.before[Path("sr3save_01.sr3s_pc")])
+
+    def test_refusals(self):
+        with self.assertRaisesRegex(Refused, "inside"):
+            import_slot(self.src, self.dest, self.dest / "sub", slot=2, allow_partial=True)
+        with self.assertRaisesRegex(Refused, "name the slot"):
+            import_slot(self.src, self.dest, self.tmp / "out", allow_partial=True)
+        with self.assertRaisesRegex(Refused, "slots 0-23"):
+            import_slot(self.src, self.dest, self.tmp / "out", slot=2, as_slot=24, allow_partial=True)
+        with self.assertRaisesRegex(Refused, "not a readable srtt file"):
+            import_slot(self.src, self.src, self.tmp / "out", slot=2, as_slot=9, allow_partial=True)
+        srttr_slot = self.tmp / "dest2"
+        shutil.copytree(self.dest, srttr_slot)
+        shutil.copy(self.src / "sr3save_03.sr3s_pc", srttr_slot)
+        with self.assertRaisesRegex(Refused, "expected srtt"):
+            import_slot(self.src, srttr_slot, self.tmp / "out", slot=2, as_slot=9, allow_partial=True)
+        self.assertEqual(snapshot(self.dest), self.before)
+
+    def test_loose_slot_and_shared_profile(self):
+        loose = self.tmp / "loose"
+        loose.mkdir()
+        shutil.copy(self.src / "sr3save_03.sr3s_pc", loose)
+        diagnostics = import_slot(loose / "sr3save_03.sr3s_pc", self.dest, self.tmp / "out", allow_partial=True)
+        self.assertIn(("savedir.sr3d_pc", "missing_companion"), {(d.file, d.kind) for d in diagnostics})
+        self.assertTrue((self.tmp / "out" / "sr3save_03.sr3s_pc").exists())
+        # Without a destination profile the source's tracked stats have nowhere to go.
+        (self.dest / "sr3def_profile").unlink()
+        diagnostics = import_slot(self.src, self.dest, self.tmp / "out2", slot=2, allow_partial=True)
+        self.assertIn("shared_profile", {d.kind for d in diagnostics})
+        self.assertFalse((self.tmp / "out2" / "sr3def_profile").exists())
+
+    def test_cli(self):
+        result = cli("import", self.src, self.dest, self.tmp / "out", "--slot", "2", "--as", "4", "--allow-partial")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertTrue((self.tmp / "out" / "sr3save_04.sr3s_pc").exists())
+
+
+class CompareTest(unittest.TestCase):
+    def test_converted_holding_slot(self):
+        """Against its own conversion, the owner's slot differs only by what the converter
+        reports: the Remastered-only hat and the SOLAR's exhaust."""
+        if not HOLDING.is_dir():
+            raise unittest.SkipTest("the owner's holding set is not present")
+        source = (HOLDING / "sr3save_00.sr3s_pc").read_bytes()
+        _, diffs = compare(source, source)
+        self.assertEqual(diffs, [])
+        converted = convert_slot(source, allow_partial=True).data
+        sizes, diffs = compare(source, converted)
+        self.assertEqual([(d.domain, d.key[0]) for d in diffs], [("owned_items", 0xC1DEC751), ("garage", 106)])
+        self.assertEqual(sizes["activities_discovered"], (60, 60))
+
+    def test_cli_exit_codes(self):
+        if not HOLDING.is_dir():
+            raise unittest.SkipTest("the owner's holding set is not present")
+        a, b = HOLDING / "sr3save_00.sr3s_pc", HOLDING / "sr3save_01.sr3s_pc"
+        self.assertEqual(cli("compare", a, a).returncode, 0)
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        bad = tmp / "bad.sr3s_pc"
+        bad.write_bytes(a.read_bytes()[:10])
+        self.assertEqual(cli("compare", a, bad).returncode, 2)
+        result = cli("compare", a, b)
+        self.assertIn(result.returncode, (0, 1))
 
 
 if __name__ == "__main__":

@@ -2,10 +2,16 @@
 """Inspect Saints Row: The Third PC saves, or convert a Remastered save folder for the original game.
 
     python3 tools/sr3.py inspect <file-or-dir>
+    python3 tools/sr3.py compare <slot A> <slot B>
     python3 tools/sr3.py convert <src> <out> [--slot N ...] [--allow-partial]
+    python3 tools/sr3.py import <src slot or folder> <srtt set> <out> [--slot N] [--as M]
+                                [--replace] [--allow-partial]
 
-``convert`` exits 0 when everything carried over, 2 when it wrote a partial set (see the
-diagnostics it prints), and 1 when it refused and wrote nothing.
+``convert`` and ``import`` exit 0 when everything carried over, 2 when they wrote a partial set
+(see the diagnostics they print), and 1 when they refused and wrote nothing. ``import`` writes a
+copy of the SRTT set with the converted slot added; the set itself is never changed. ``compare``
+decodes two slots of either edition into game state and lists what differs; it exits 0 when
+nothing does, 1 when something does, and 2 when a file can't be read.
 """
 
 import argparse
@@ -14,8 +20,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sr3save import integrity, layout  # noqa: E402
+from sr3save.compare import compare as compare_slots, describe  # noqa: E402
 from sr3save.convert import (DIRECTORY_FILE, PROFILE_FILE, SLOT_FILE, Refused, blocking,  # noqa: E402
-                             convert_set)
+                             convert_set, import_slot)
 from sr3save.directory import SIZES as DIRECTORY_SIZES, parse_directory  # noqa: E402
 from sr3save.edition import detect_edition  # noqa: E402
 from sr3save.profile import SIZES as PROFILE_SIZES, parse_profile  # noqa: E402
@@ -82,8 +89,32 @@ def inspect(path):
 
 
 def convert(args):
+    return _write(lambda: convert_set(args.src, args.out, slots=args.slot, allow_partial=args.allow_partial), args)
+
+
+def import_(args):
+    return _write(lambda: import_slot(args.src, args.dest, args.out, slot=args.slot, as_slot=args.as_slot,
+                                      replace=args.replace, allow_partial=args.allow_partial), args)
+
+
+def compare(args):
     try:
-        diagnostics = convert_set(args.src, args.out, slots=args.slot, allow_partial=args.allow_partial)
+        sizes, diffs = compare_slots(args.a.read_bytes(), args.b.read_bytes())
+    except (OSError, ValueError) as error:
+        print(f"unreadable: {error}", file=sys.stderr)
+        return 2
+    changed = {d.domain for d in diffs}
+    for domain, (a, b) in sizes.items():
+        count = sum(1 for d in diffs if d.domain == domain)
+        print(f"{domain:<26} {a:>4} | {b:<4} {'same' if domain not in changed else f'{count} differ'}")
+    for d in diffs:
+        print("  " + describe(d))
+    return 1 if diffs else 0
+
+
+def _write(run, args):
+    try:
+        diagnostics = run()
     except Refused as error:
         print(f"refused: {error}", file=sys.stderr)
         return 1
@@ -111,8 +142,20 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("--slot", type=int, action="append", help="convert only this slot (repeatable)")
     p.add_argument("--allow-partial", action="store_true", help="write even when values are lost")
+    p = sub.add_parser("import", help="add one converted Remastered slot to a copy of an SRTT set")
+    p.add_argument("src", type=Path, help="a Remastered slot file, or a Remastered save folder with --slot")
+    p.add_argument("dest", type=Path, help="the SRTT save set to add it to (read only)")
+    p.add_argument("out", type=Path, help="a new, empty folder for the combined set")
+    p.add_argument("--slot", type=int, help="the source slot number (needed with a folder)")
+    p.add_argument("--as", dest="as_slot", type=int, help="the slot number in the SRTT set (default: the same)")
+    p.add_argument("--replace", action="store_true", help="replace a slot the SRTT set already has")
+    p.add_argument("--allow-partial", action="store_true", help="write even when values are lost")
+    p = sub.add_parser("compare", help="list the game-state differences between two slots")
+    p.add_argument("a", type=Path)
+    p.add_argument("b", type=Path)
     args = parser.parse_args()
-    return inspect(args.path) if args.command == "inspect" else convert(args)
+    return {"inspect": lambda: inspect(args.path), "convert": lambda: convert(args),
+            "import": lambda: import_(args), "compare": lambda: compare(args)}[args.command]()
 
 
 if __name__ == "__main__":

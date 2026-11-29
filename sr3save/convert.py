@@ -41,10 +41,10 @@ PACK_BITS_AT, PACK_BITS_SIZE = 0xA4, 0x20
 SRTT_PACK_BITS = bytes.fromhex("00f0ffff0730") + bytes(PACK_BITS_SIZE - 6)
 GARAGE_SPLIT = 0x67
 DIAGNOSTIC_KINDS = {"unmapped_id", "capacity", "srttr_only", "unresolved_section",
-                    "missing_companion", "dangling_entry"}
+                    "missing_companion", "dangling_entry", "shared_profile"}
 # Kinds that describe the input set rather than a value lost in conversion. They make the output
 # partial (CLI exit 2) but don't block writing it.
-INPUT_KINDS = {"missing_companion", "dangling_entry"}
+INPUT_KINDS = {"missing_companion", "dangling_entry", "shared_profile"}
 
 
 @dataclass
@@ -475,14 +475,34 @@ def _inputs(src_dir: Path):
     return slots, companions.get(DIRECTORY_FILE), companions.get(PROFILE_FILE)
 
 
-def _check_output(out_dir: Path, src_dir: Path):
+def _check_output(out_dir: Path, *inputs: Path):
     target = out_dir.resolve()
-    for folder in (*locations.LIVE_FOLDERS, src_dir):
+    for folder in (*locations.LIVE_FOLDERS, *inputs):
         live = folder.resolve()
         if target == live or live in target.parents:
             raise Refused(f"{out_dir} is inside {folder}, a save folder; convert into a new, empty folder")
     if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
         raise Refused(f"{out_dir} is not an empty folder")
+
+
+def _read_slot(path: Path, edition: str) -> bytes:
+    """A slot's bytes, refused unless it is a whole slot of ``edition``."""
+    data = path.read_bytes()
+    try:
+        found = detect_edition(data)
+        parse_slot(data)
+    except ValueError as error:       # includes UnknownVersion and a wrong length
+        raise Refused(f"{path.name} is not a readable save slot: {error}") from None
+    if found != edition:
+        raise Refused(f"{path.name} is a {found} slot; expected {edition}")
+    return data
+
+
+def _read_companion(path: Path, parse, edition: str):
+    try:
+        return parse(path.read_bytes(), edition)
+    except ValueError as error:
+        raise Refused(f"{path.name} is not a readable {edition} file: {error}") from None
 
 
 def convert_profile(data: bytes) -> Tuple[bytes, List[Diagnostic]]:
@@ -531,7 +551,7 @@ def convert_set(src_dir: Path, out_dir: Path, slots: Optional[List[int]] = None,
         report(DIRECTORY_FILE, [Diagnostic("directory", None, "missing_companion",
                                            "no source directory: the load menu's live counts start at 0")])
     else:
-        source_dir = parse_directory(directory_path.read_bytes(), "srttr")
+        source_dir = _read_companion(directory_path, parse_directory, "srttr")
     if profile_path is None:
         report(PROFILE_FILE, [Diagnostic("profile", None, "missing_companion",
                                          "no source profile: no profile is written")])
@@ -540,6 +560,9 @@ def convert_set(src_dir: Path, out_dir: Path, slots: Optional[List[int]] = None,
     for number in wanted:
         if number not in slot_paths:
             raise Refused(f"there is no {slot_file(number)} in {src_dir}")
+    sources = {n: _read_slot(slot_paths[n], "srttr") for n in wanted}
+    if profile_path is not None:
+        _read_companion(profile_path, parse_profile, "srttr")
     if source_dir is not None:
         for entry in source_dir.entries:
             if entry.used and entry.slot not in slot_paths and (slots is None or entry.slot in wanted):
@@ -554,7 +577,7 @@ def convert_set(src_dir: Path, out_dir: Path, slots: Optional[List[int]] = None,
             report(name, [Diagnostic("directory", None, "capacity",
                                      f"SRTT lists slots 0-{len(entries) - 1} only; slot {number} is not converted")])
             continue
-        result = convert_slot(slot_paths[number].read_bytes(), allow_partial=True)
+        result = convert_slot(sources[number], allow_partial=True)
         report(name, result.diagnostics)
         outputs[name] = result.data
         base = None
@@ -571,6 +594,93 @@ def convert_set(src_dir: Path, out_dir: Path, slots: Optional[List[int]] = None,
         data, diags = convert_profile(profile_path.read_bytes())
         report(PROFILE_FILE, diags)
         outputs[PROFILE_FILE] = data
+
+    if blocking(diagnostics) and not allow_partial:
+        return diagnostics
+    _publish(out_dir, outputs)
+    return diagnostics
+
+
+def import_slot(src: Path, dest_dir: Path, out_dir: Path, slot: Optional[int] = None,
+                as_slot: Optional[int] = None, replace: bool = False,
+                allow_partial: bool = False) -> List[Diagnostic]:
+    """Convert one SRTTR slot into a new folder that holds a copy of the SRTT set ``dest_dir``.
+
+    ``src`` is a slot file, or an SRTTR save folder with ``slot`` naming the slot. Its directory
+    entry, when there is one, gives the load menu's live counts. The slot lands at ``as_slot``
+    (default: its own number). Every other file of the destination set is copied unchanged,
+    including its profile, and only the target's directory entry changes. ``dest_dir`` itself is
+    never written. Raises ``Refused`` if the target is taken and ``replace`` is not set."""
+    src, dest_dir, out_dir = Path(src), Path(dest_dir), Path(out_dir)
+    src_dir = src if src.is_dir() else src.parent
+    _check_output(out_dir, src_dir, dest_dir)
+    diagnostics: List[Diagnostic] = []
+
+    def report(file, diags):
+        for d in diags:
+            d.file = file
+            diagnostics.append(d)
+
+    base = None
+    source_profile = None
+    if src.is_dir():
+        slot_paths, directory_path, profile_path = _inputs(src)
+        if slot is None:
+            raise Refused(f"{src} is a save folder: name the slot to import")
+        if slot not in slot_paths:
+            raise Refused(f"there is no {slot_file(slot)} in {src}")
+        slot_path = slot_paths[slot]
+        if directory_path is not None:
+            entry = _read_companion(directory_path, parse_directory, "srttr").entries[slot]
+            base = entry if entry.used else None
+        if profile_path is not None:
+            source_profile = _read_companion(profile_path, parse_profile, "srttr")
+    else:
+        match = SLOT_FILE.fullmatch(src.name.casefold())
+        if match is None and slot is None:
+            raise Refused(f"{src.name} has no slot number in its name: name the slot to import")
+        slot_path, slot = src, int(match.group(1)) if match else slot
+    target = slot if as_slot is None else as_slot
+    name = slot_file(target)
+    if base is None:
+        report(DIRECTORY_FILE, [Diagnostic("directory", None, "missing_companion",
+                                           f"no source directory entry for {slot_path.name}: "
+                                           "its load-menu live counts start at 0")])
+
+    dest_slots, dest_directory_path, dest_profile_path = _inputs(dest_dir)
+    if dest_directory_path is None:
+        raise Refused(f"{dest_dir} has no {DIRECTORY_FILE}; import needs an existing SRTT set")
+    directory = _read_companion(dest_directory_path, parse_directory, "srtt")
+    if not 0 <= target < len(directory.entries):
+        raise Refused(f"SRTT lists slots 0-{len(directory.entries) - 1} only; can't import as slot {target}")
+    if (target in dest_slots or directory.entries[target].used) and not replace:
+        raise Refused(f"{dest_dir} already has slot {target:02d}; pick another with --as or pass --replace")
+    kept = {n: _read_slot(p, "srtt") for n, p in dest_slots.items() if n != target}
+    data = _read_slot(slot_path, "srttr")
+    for entry in directory.entries:
+        if entry.used and entry.slot != target and entry.slot not in dest_slots:
+            report(DIRECTORY_FILE, [Diagnostic("directory", None, "dangling_entry",
+                                               f"the destination directory lists {slot_file(entry.slot)}, "
+                                               "which is missing; the entry is kept")])
+
+    result = convert_slot(data, allow_partial=True)
+    report(name, result.diagnostics)
+    entries = list(directory.entries)
+    entries[target] = entry_for_slot(result.data, target, base=base)
+    outputs: Dict[str, bytes] = {slot_file(n): d for n, d in kept.items()}
+    outputs[name] = result.data
+    outputs[DIRECTORY_FILE] = serialize_directory(Directory("srtt", entries))
+    if dest_profile_path is not None:
+        outputs[PROFILE_FILE] = dest_profile_path.read_bytes()
+    if source_profile is not None:
+        mine = parse_profile(outputs[PROFILE_FILE], "srtt").fields["tracked_stats"] if dest_profile_path else None
+        if mine != source_profile.fields["tracked_stats"]:
+            report(PROFILE_FILE, [Diagnostic("profile", None, "shared_profile",
+                                             "the destination profile is kept; the source profile's tracked "
+                                             "stats differ and are not merged")])
+    elif dest_profile_path is None:
+        report(PROFILE_FILE, [Diagnostic("profile", None, "missing_companion",
+                                         "neither set has a profile: no profile is written")])
 
     if blocking(diagnostics) and not allow_partial:
         return diagnostics

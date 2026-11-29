@@ -20,11 +20,21 @@ python3 tools/sr3.py inspect <save-folder>
 
 # Convert a Remastered save folder into a new, empty folder
 python3 tools/sr3.py convert <remastered-folder> <output-folder> [--allow-partial] [--slot N ...]
+
+# Add one Remastered slot to a copy of an existing SRTT save set
+python3 tools/sr3.py import <remastered-folder> <srtt-folder> <output-folder> --slot N [--as M] [--replace] [--allow-partial]
+
+# List the game-state differences between two slots (either edition)
+python3 tools/sr3.py compare <slot-a> <slot-b>
 ```
 
 The convert command reads `sr3save_NN.sr3s_pc`, `savedir.sr3d_pc` and `sr3def_profile` from the source folder. It writes every output file only after all of them have been checked.
 - **Exit 0:** everything converted.
 - **Exit 2:** some data had no SRTT equivalent. Each problem is printed. With `--allow-partial` the output is still written.
+
+`import` copies every other file of the SRTT set unchanged, including its profile, and adds the converted slot and its load-menu entry. It refuses to overwrite a slot the set already has unless you pass `--replace`, and it never changes the SRTT folder you name. The source slot can also be a single file, in which case the load menu's per-slot counts start at 0.
+
+`compare` decodes both slots into what the player has: cash, missions, activity progress and discovery, shops, unlockables, items, outfits, garage and cheats. It prints the entries that differ. Exit 0 means no differences, 1 means some, and 2 means a file couldn't be read.
 
 The converter never writes into a live game save folder. Copy the output there yourself, after backing up what is already there:
 
