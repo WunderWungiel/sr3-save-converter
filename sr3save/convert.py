@@ -74,6 +74,7 @@ class ContentIds:
     vehicles: Dict[int, int]
     srtt_item_base: Dict[int, bool]
     srttr_only: Set[int]                    # hashed IDs only SRTTR defines
+    srtt_unlockables: Set[int]              # every unlockable SRTT loads (base, patch and DLC)
 
 
 @functools.lru_cache(maxsize=None)
@@ -102,7 +103,8 @@ def content_ids() -> ContentIds:
         raise ValueError("ids.json: vehicle paint indices differ between editions")
     return ContentIds(items, outfits, pairs("cheat"), pairs("vehicle"),
                       {s: base for s, base in items.values()},
-                      only_items | only_outfits | {r for s, r in raw["cheat"] if s is None})
+                      only_items | only_outfits | {r for s, r in raw["cheat"] if s is None},
+                      {s for s, r in raw["unlockable"] if s is not None})
 
 
 class _Context:
@@ -305,6 +307,37 @@ def _h29(ctx, out):
     out["h29_b96190"] = CODECS["h29_b96190"].encode("srtt", [{"kind": "header", "data": data}])
 
 
+# Unlockable lists (SRTT writer 0x71c980, both editions): 350 u32 name hashes, zero after the
+# last entry, then three bitsets of 0x2c bytes indexed like the list. The base half sits at the
+# start of player_stats, the DLC half at the start of h28_state. SRTT's loader matches entries by
+# hash across both halves, and drops a hash its live table lacks.
+UNLOCKABLE_LISTS = ("player_stats", "h28_state")
+UNLOCKABLE_CAPACITY, UNLOCKABLE_BITS = 350, 0x2C
+
+
+def unlockable_entries(raw: bytes) -> List[Tuple[int, int, Tuple[int, int, int]]]:
+    """[(index, name hash, (flag bits))] of one unlockables list, up to its zero terminator."""
+    bits = [raw[4 * UNLOCKABLE_CAPACITY + k * UNLOCKABLE_BITS:][:UNLOCKABLE_BITS] for k in range(3)]
+    entries = []
+    for i, h in enumerate(struct.unpack_from(f"<{UNLOCKABLE_CAPACITY}I", raw)):
+        if h == 0:
+            break
+        entries.append((i, h, tuple((b[i >> 3] >> (i & 7)) & 1 for b in bits)))
+    return entries
+
+
+def _unlockables(ctx):
+    """Report unlockables SRTTR has set that SRTT has no entry for, such as dlc4's
+    ``DLC_dallas``. The lists themselves are carried over unchanged: SRTT discards those
+    entries on load and rebuilds both halves from its own table."""
+    for section in UNLOCKABLE_LISTS:
+        base = ctx.src_layout.section(section).offset
+        for i, h, flags in unlockable_entries(ctx.src.sections[section]):
+            if any(flags) and h not in ctx.ids.srtt_unlockables:
+                ctx.report(section, base + 4 * i, "srttr_only",
+                           f"unlockable {h:#010x} (flags {flags}) has no SRTT unlockable")
+
+
 def _header_section(ctx, raw):
     header = bytearray(raw)
     struct.pack_into("<III", header, 0x08, SRTT_VERSION, 1, SRTT_BUILD)
@@ -368,6 +401,7 @@ def convert_slot(src: bytes, allow_partial: bool = False) -> ConversionResult:
                        f"{entry.relation} section with no converter")
             out[entry.srtt] = bytes(size)
     try:
+        _unlockables(ctx)
         _owned_items(ctx, out)
         h28 = ctx.decode("h28_state")
         dlc_ids, dlc_saved = _outfits(ctx, out, h28)

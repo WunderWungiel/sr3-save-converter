@@ -69,8 +69,13 @@ class Install:
         return None if raw is None else raw.decode("latin-1")
 
 
-def _records(xml: str, tag: str) -> List[str]:
-    return re.findall(rf"<{tag}>(.*?)</{tag}>", xml, re.S)
+def _records(xml: str, tag: str, in_table: bool = True) -> List[str]:
+    """Records of the ``<Table>`` blocks only. An xtbl also carries ``<TableTemplates>`` and
+    ``<TableDescription>``, whose sample records the games never load: SRTT's unlockables writer
+    (0x71c980) saves exactly the ``<Table>`` records, and none of the template ones. Pass
+    ``in_table=False`` for a fragment already cut from a record."""
+    blocks = re.findall(r"<Table>(.*?)</Table>", xml, re.S) if in_table else [xml]
+    return [r for b in blocks for r in re.findall(rf"<{tag}>(.*?)</{tag}>", b, re.S)]
 
 
 def _field(record: str, name: str) -> Optional[str]:
@@ -80,10 +85,10 @@ def _field(record: str, name: str) -> Optional[str]:
     return m.group(1).strip() if m else None
 
 
-def _names(xml: Optional[str], tag: str, name_field: str = "Name") -> List[str]:
+def _names(xml: Optional[str], tag: str, name_field: str = "Name", in_table: bool = True) -> List[str]:
     if xml is None:
         return []
-    return [n for n in (_field(r, name_field) for r in _records(xml, tag)) if n]
+    return [n for n in (_field(r, name_field) for r in _records(xml, tag, in_table)) if n]
 
 
 def _named_ids(install: Install, table: str, tag: str, name_field="Name") -> Dict[int, bool]:
@@ -110,6 +115,17 @@ def outfits(install: Install) -> Dict[int, bool]:
 
 def cheats(install: Install) -> Dict[int, bool]:
     return _named_ids(install, "cheats.xtbl", "Cheats", "UnlockString")
+
+
+def unlockables(install: Install) -> Dict[int, bool]:
+    """{name hash: defined in the base table} of every unlockable the game loads: the base and
+    patch tables (SRTT ships its patch table in ``patch_compressed``) and each DLC table. SRTT
+    0x71e870 → 0x71dba0 loads the base table, and 0x71dcf0 each DLC pack's copy."""
+    ids = _named_ids(install, "unlockables.xtbl", "Unlockable")
+    for pack in ("misc_tables", "patch_compressed"):
+        for name in _names(install.table(pack, "patch_unlockables.xtbl"), "Unlockable"):
+            ids.setdefault(name_hash(name), False)
+    return ids
 
 
 def vehicles(install: Install) -> Dict[str, int]:
@@ -203,5 +219,5 @@ def global_cust_slots(install: Install) -> List[CustSlot]:
         raise FileNotFoundError("externalized_vehicle_components.xtbl missing from misc_tables")
     slots_xml = re.search(r"<Component_Slots>(.*?)</Component_Slots>", xml, re.S).group(1)
     return [(name_hash(_field(slot, "Name")),
-             [name_hash(n) for n in _names(slot, "Component")])
-            for slot in _records(slots_xml, "Slot")]
+             [name_hash(n) for n in _names(slot, "Component", in_table=False)])
+            for slot in _records(slots_xml, "Slot", in_table=False)]

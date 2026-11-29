@@ -56,7 +56,7 @@ All 283 converted base entries and their flags are kept. These are the changes:
 | `Lump_Sum_of_Money`, `Respect_Bonus_Modifier`, `Auto_Complete_City_Takeover_District`, `Homie_Zombie_Backup`, `Weapon_Customization_Price` | 0 → unlocked | DLC unlock-pack rewards and a homie that SRTT grants itself |
 | `DLC_valve_alert`, `DLC_valve_clothing` | Added, unlocked | The TF2 masks |
 | `DLC_dallas` | Dropped | SRTTR `dlc4` only (same pack as `hat_m_dallas`) |
-| `Clothing_STAG`, `Clothing_NG`, `Clothing_Police` | Dropped | Placeholder entries in SRTT's table (a pink-bra item), which SRTT's writer doesn't save. In SRTTR they are `dlc4` unlocks. The clothing itself is carried by the wardrobe, which matched. |
+| `Clothing_STAG`, `Clothing_NG`, `Clothing_Police` | Dropped | In SRTT these names appear only in the `<TableTemplates>` sample records of `unlockables.xtbl` (a pink-bra item), which the game never loads. In SRTTR they are `dlc4` unlocks. The clothing itself is carried by the wardrobe, which matched. |
 
 The converter didn't grant any original-only bonuses. Everything SRTT added came from the game on load.
 
@@ -76,7 +76,7 @@ The converter didn't grant any original-only bonuses. Everything SRTT added came
 | Weapons, homies | **Verified:** the weapon cache and the phone book (plus `Zombie horde`, which is game behaviour). **Outstanding:** fire a partially upgraded weapon. |
 | Garage and vehicle customisation | **Verified:** browsing the whole garage, retrieving vehicles (including a DLC vehicle), and SRTT re-writing every record byte for byte. **Not applicable:** Remastered-only parts are reported and dropped. |
 | Statistics, play time, cheats, settings | **Verified:** play time and level in the directory, and the profile loads. **Outstanding:** active cheats; whether the controls work and rebinding persists, with bindings stored at count 0. |
-| DLC items, edition-specific records | **Verified:** the crosswalk drops only `hat_m_dallas`, the SOLAR exhaust and (through the game) `DLC_dallas`, and SRTT's own grants are explained. **Outstanding:** the converter doesn't report SRTTR-only unlockables (`DLC_dallas`, `Clothing_STAG`/`NG`/`Police`) as diagnostics. |
+| DLC items, edition-specific records | **Verified:** the crosswalk drops only `hat_m_dallas`, the SOLAR exhaust and (through the game) `DLC_dallas`, and SRTT's own grants are explained. Since 2026-11-29 the converter reports set SRTTR-only unlockables (`DLC_dallas`, `Clothing_STAG`/`NG`/`Police`) as `srttr_only` diagnostics ([layout-crosswalk.md](../re/layout-crosswalk.md#content-ids)). |
 
 ## Verdict
 
@@ -86,5 +86,5 @@ The converted campaign loads, plays, saves into a new slot, and reloads after a 
 1. A second save cycle, and a native-control comparison of timers.
 2. The matrix rows marked outstanding.
 3. The `h28_flags` key `(0x0833758e, 0x03231001)` that SRTT no longer writes, and the index order of the `mission_flags` bitset.
-4. Diagnostics for the dropped SRTTR-only unlockables.
+4. ~~Diagnostics for the dropped SRTTR-only unlockables.~~ Done 2026-11-29.
 5. The unexplained `sr3save_05` (capture 25): a slot file with no directory entry, written after the relaunch.

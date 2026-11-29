@@ -48,6 +48,8 @@ def build(srtt_root: Path, srttr_root: Path) -> dict:
     out["outfit"], out["outfit_dlc"] = hashed_pairs(tables.outfits(a), tables.outfits(b))
     cheat_base, cheat_dlc = hashed_pairs(tables.cheats(a), tables.cheats(b))
     out["cheat"] = sorted(cheat_base + cheat_dlc, key=lambda p: (p[1] is None, p[1] or 0, p[0] or 0))
+    unl_base, unl_dlc = hashed_pairs(tables.unlockables(a), tables.unlockables(b))
+    out["unlockable"] = sorted(unl_base + unl_dlc, key=lambda p: (p[1] is None, p[1] or 0, p[0] or 0))
     va, vb = tables.vehicles(a), tables.vehicles(b)
     out["vehicle"] = sorted([[va.get(n), i] for n, i in vb.items()], key=lambda p: p[1])
     out["vehicle"] += [[i, None] for n, i in sorted(va.items(), key=lambda kv: kv[1]) if n not in vb]

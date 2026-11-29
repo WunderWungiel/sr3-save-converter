@@ -46,10 +46,12 @@ class ConvertSetTest(unittest.TestCase):
         out = tmp / "out"
         diagnostics = convert_set(src, out, allow_partial=True)
         # Each slot keeps hat_m_dallas (SRTTR-only) and a dlc1 SOLAR with an exhaust, a slot only
-        # SRTTR's table has. The owner's directory has no entry for slot 03, so its entry is
-        # rebuilt without the live counts.
+        # SRTTR's table has, and four unlocked dlc4 unlockables SRTT lacks (DLC_dallas,
+        # Clothing_STAG/NG/Police). The owner's directory has no entry for slot 03, so its entry
+        # is rebuilt without the live counts.
         kinds = sorted((d.file, d.kind) for d in diagnostics)
         self.assertEqual(kinds, sorted([(f"sr3save_0{n}.sr3s_pc", "unmapped_id") for n in range(4)] * 2
+                                       + [(f"sr3save_0{n}.sr3s_pc", "srttr_only") for n in range(4)] * 4
                                        + [("savedir.sr3d_pc", "missing_companion")]), diagnostics)
         names = sorted(p.name for p in out.iterdir())
         self.assertEqual(names, ["savedir.sr3d_pc", "sr3def_profile", "sr3save_00.sr3s_pc",

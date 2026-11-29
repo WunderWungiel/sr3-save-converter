@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from sr3save import integrity, layout, parse_slot, serialize_slot, vehcust
-from sr3save.convert import content_ids, convert_slot
+from sr3save.convert import UNLOCKABLE_CAPACITY, content_ids, convert_slot, unlockable_entries
 from sr3save.records import CODECS
 from tests.fixtures import EXAMPLES, native_files
 
@@ -34,7 +34,19 @@ def clean_source():
                                                    or r["id"] in ids.items])
     for section in ("garage", "garage_alt"):
         replace_records(slot, section, lambda rs: [_carryable(r) for r in rs])
+    for section in ("player_stats", "h28_state"):
+        raw = bytearray(slot.sections[section])
+        for i, h, _ in unlockable_entries(raw):
+            if h not in ids.srtt_unlockables:
+                set_unlock_flags(raw, i, (0, 0, 0))
+        slot.sections[section] = bytes(raw)
     return serialize_slot(slot)
+
+
+def set_unlock_flags(raw, index, flags):
+    for k, bit in enumerate(flags):
+        at = 4 * UNLOCKABLE_CAPACITY + 0x2C * k + (index >> 3)
+        raw[at] = raw[at] & ~(1 << (index & 7)) | (bit << (index & 7))
 
 
 def _carryable(record):
@@ -106,6 +118,49 @@ class ConvertTest(unittest.TestCase):
         count = struct.unpack_from("<I", source, layout.load("srttr").section("wardrobe").offset)[0]
         self.assertEqual(unmapped[0].offset, 0x4F70 + 8 * (count - 1))
         self.assertIsNotNone(convert_slot(source, allow_partial=True).data)
+
+    def test_srttr_only_unlockable_reported(self):
+        """An unlocked unlockable SRTT has no entry for is reported where the source holds it,
+        and a locked one is not: SRTT drops both on load, but only the first loses anything."""
+        ids = content_ids()
+        absent = 0x12345678
+        self.assertNotIn(absent, ids.srtt_unlockables)
+        slot = parse_slot(clean_source())
+        raw = bytearray(slot.sections["h28_state"])
+        n = len(unlockable_entries(raw))
+        struct.pack_into("<II", raw, 4 * n, absent, absent + 1)
+        set_unlock_flags(raw, n, (1, 1, 0))
+        set_unlock_flags(raw, n + 1, (0, 0, 0))
+        slot.sections["h28_state"] = bytes(raw)
+        source = serialize_slot(slot)
+        result = convert_slot(source)
+        self.assertIsNone(result.data)
+        self.assertEqual([(d.section, d.offset, d.kind) for d in result.diagnostics],
+                         [("h28_state", layout.load("srttr").section("h28_state").offset + 4 * n,
+                           "srttr_only")])
+        converted = parse_slot(convert_slot(source, allow_partial=True).data)
+        self.assertEqual(converted.sections["h28_state"][:4 * UNLOCKABLE_CAPACITY + 3 * 0x2C],
+                         bytes(raw[:4 * UNLOCKABLE_CAPACITY + 3 * 0x2C]))
+
+    def test_unlockable_table_matches_native_writes(self):
+        """SRTT's writer (0x71c980) saves every entry of its live table, so a native slot lists
+        exactly the unlockables ids.json gives for that edition."""
+        raw = __import__("json").loads((layout.LAYOUTS / "ids.json").read_text())["unlockable"]
+        tables = {"srtt": {s for s, r in raw if s is not None}, "srttr": {r for s, r in raw if r is not None}}
+        sources = [("srtt", label, data) for label, data in native_files("slot", "srtt")]
+        if HOLDING.is_dir():
+            sources += [("srttr", p.name, p.read_bytes()) for p in sorted(HOLDING.glob("sr3save_*.sr3s_pc"))]
+        checked = 0
+        for edition, label, data in sources:
+            slot = parse_slot(data)
+            listed = {h for sec in ("player_stats", "h28_state") for _, h, _ in unlockable_entries(slot.sections[sec])}
+            if edition == "srtt" and len(listed) != len(tables["srtt"]):
+                continue    # written by an install with a different DLC set
+            with self.subTest(label=label):
+                self.assertEqual(listed, tables[edition])
+                checked += 1
+        if not checked:
+            raise unittest.SkipTest("no native slot from these installs")
 
     def test_rejects_srtt_source(self):
         label, data = native_files("slot", "srtt")[0]
